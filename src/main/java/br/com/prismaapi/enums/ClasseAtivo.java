@@ -13,4 +13,5 @@ public enum ClasseAtivo {
     RENDA_FIXA,
     TESOURO,
     PREVIDENCIA
+
 }

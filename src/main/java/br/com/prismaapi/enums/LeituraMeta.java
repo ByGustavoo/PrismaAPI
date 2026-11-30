@@ -8,4 +8,5 @@ public enum LeituraMeta {
     PRIMEIRO,
     ACIMA_DA_MEDIA,
     ABAIXO_DA_MEDIA
+
 }

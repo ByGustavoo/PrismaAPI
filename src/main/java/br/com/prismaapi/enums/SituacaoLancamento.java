@@ -5,4 +5,5 @@ public enum SituacaoLancamento {
     PAGO,
     PENDENTE,
     AGENDADO
+
 }

@@ -16,4 +16,5 @@ public enum Tela {
     RECORRENTES,
     INVESTIMENTOS,
     RELATORIOS
+
 }

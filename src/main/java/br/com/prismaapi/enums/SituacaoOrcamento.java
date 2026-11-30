@@ -5,4 +5,5 @@ public enum SituacaoOrcamento {
     ALERTA,
     SEGURO,
     ESTOURADO
+
 }

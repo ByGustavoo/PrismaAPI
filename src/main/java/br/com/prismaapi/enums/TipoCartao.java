@@ -6,4 +6,5 @@ public enum TipoCartao {
     DEBITO,
     VALE_REFEICAO,
     VALE_ALIMENTACAO
+
 }
