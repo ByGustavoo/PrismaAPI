@@ -17,6 +17,7 @@ import br.com.prismaapi.model.dto.compraparcelada.ParcelaDTO;
 import br.com.prismaapi.model.dto.compraparcelada.PlanoCompraParceladaDTO;
 import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
+import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
 import br.com.prismaapi.model.entity.parcelapaga.ParcelaPaga;
 import br.com.prismaapi.model.mapper.compraparcelada.CompraParceladaMapper;
@@ -25,7 +26,6 @@ import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
 import br.com.prismaapi.repository.parcelapaga.ParcelaPagaRepository;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.service.fatura.FaturaService;
-import br.com.prismaapi.util.TextoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -74,8 +74,10 @@ public class CompraParceladaService {
     @LimparCachesDeFatura
     public CompraParceladaDTO salvar(SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
         log.info("Salvando a compra parcelada... - Descrição: {}", salvarCompraParceladaDTO.descricao());
-        var compra = compraParceladaMapper.toEntity(salvarCompraParceladaDTO);
-        preencher(compra, salvarCompraParceladaDTO);
+        validarPrimeiroMes(salvarCompraParceladaDTO);
+
+        var cartao = buscarCartaoDeCredito(salvarCompraParceladaDTO.idCartao());
+        var compra = compraParceladaMapper.toEntity(salvarCompraParceladaDTO, cartao, categoriaDaCompra(salvarCompraParceladaDTO.idCategoria()));
 
         return compraParceladaMapper.toDTO(compraParceladaRepository.save(compra));
     }
@@ -86,8 +88,10 @@ public class CompraParceladaService {
         log.info("Atualizando a compra parcelada... - ID: [{}]", id);
         var compra = buscar(id);
 
-        compraParceladaMapper.updateEntity(salvarCompraParceladaDTO, compra);
-        preencher(compra, salvarCompraParceladaDTO);
+        validarPrimeiroMes(salvarCompraParceladaDTO);
+
+        var cartao = buscarCartaoDeCredito(salvarCompraParceladaDTO.idCartao());
+        compraParceladaMapper.updateEntity(salvarCompraParceladaDTO, cartao, categoriaDaCompra(salvarCompraParceladaDTO.idCategoria()), compra);
         parcelaPagaRepository.deletarAcimaDe(id, compra.getParcelas());
 
         return compraParceladaMapper.toDTO(compra);
@@ -102,27 +106,12 @@ public class CompraParceladaService {
 
     @Transactional
     @LimparCachesDeFatura
-    public PagamentoParcelaDTO registrarPagamento(UUID id, Integer numero) {
-        log.info("Registrando o pagamento da parcela... - ID: [{}] - Parcela: {}", id, numero);
+    public PagamentoParcelaDTO salvarPagamento(UUID id, Integer numero) {
+        log.info("Salvando o pagamento da parcela... - ID: [{}] - Parcela: {}", id, numero);
         var compra = buscar(id);
         var hoje = LocalDate.now();
-        var pagamentos = parcelaPagaRepository.findByCompraParceladaIdIn(List.of(id))
-                .stream()
-                .collect(Collectors.toMap(pagamento -> pagamento.getNumero().intValue(), ParcelaPaga::getDataPagamento));
 
-        var parcela = faturaService.cronograma(compra, hoje, pagamentos)
-                .stream()
-                .filter(encontrada -> encontrada.numero().equals(numero))
-                .findFirst()
-                .orElseThrow(() -> {
-                    log.warn("Parcela não encontrada! - ID: [{}] - Parcela: {}", id, numero);
-                    return new ParcelaNaoEncontradaException("Parcela não encontrada!");
-                });
-
-        if (parcela.situacao() == SituacaoParcela.PAGA) {
-            log.error("Essa parcela já está paga!");
-            throw new ParcelaJaPagaException("Essa parcela já está paga!");
-        }
+        validarEmAberto(buscarParcela(compra, numero, hoje));
 
         return compraParceladaMapper.toPagamentoDTO(faturaService.pagarParcela(compra, numero, hoje));
     }
@@ -148,22 +137,27 @@ public class CompraParceladaService {
                 });
     }
 
+    private ParcelaDTO buscarParcela(CompraParcelada compra, Integer numero, LocalDate hoje) {
+        return faturaService.cronograma(compra, hoje, pagamentosDaCompra(compra.getId()))
+                .stream()
+                .filter(encontrada -> encontrada.numero().equals(numero))
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.warn("Parcela não encontrada! - ID: [{}] - Parcela: {}", compra.getId(), numero);
+                    return new ParcelaNaoEncontradaException("Parcela não encontrada!");
+                });
+    }
+
+    private Map<Integer, LocalDate> pagamentosDaCompra(UUID id) {
+        return parcelaPagaRepository.findByCompraParceladaIdIn(List.of(id))
+                .stream()
+                .collect(Collectors.toMap(pagamento -> pagamento.getNumero().intValue(), ParcelaPaga::getDataPagamento));
+    }
+
     private PlanoCompraParceladaDTO planejar(CompraParcelada compra, LocalDate hoje, Map<Integer, LocalDate> pagamentos) {
         var cronograma = faturaService.cronograma(compra, hoje, pagamentos);
-
-        var pagas = cronograma.stream()
-                .filter(parcela -> parcela.situacao() == SituacaoParcela.PAGA)
-                .toList();
-
-        var valorPago = pagas.stream()
-                .map(ParcelaDTO::valor)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
-
-        var parcelaAtual = cronograma.stream()
-                .filter(parcela -> parcela.situacao() == SituacaoParcela.ATUAL)
-                .findFirst()
-                .orElse(null);
+        var pagas = naSituacao(cronograma, SituacaoParcela.PAGA);
+        var valorPago = valorPago(pagas);
 
         return new PlanoCompraParceladaDTO(
                 compraParceladaMapper.toDTO(compra),
@@ -172,21 +166,39 @@ public class CompraParceladaService {
                 cronograma.size() - pagas.size(),
                 valorPago,
                 compra.getValorTotal().subtract(valorPago),
-                parcelaAtual,
+                naSituacao(cronograma, SituacaoParcela.ATUAL).stream().findFirst().orElse(null),
                 cronograma);
     }
 
-    private void preencher(CompraParcelada compra, SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
+    private Categoria categoriaDaCompra(UUID idCategoria) {
+        return idCategoria == null ? null : categoriaService.buscarDoTipo(idCategoria, TipoCategoria.DESPESA);
+    }
+
+    private void validarPrimeiroMes(SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
         if (salvarCompraParceladaDTO.primeiroMes().isBefore(YearMonth.from(salvarCompraParceladaDTO.dataCompra()))) {
             log.error("A primeira parcela não pode cair antes do mês da compra!");
             throw new PrimeiroMesAnteriorACompraException("A primeira parcela não pode cair antes do mês da compra!");
         }
+    }
 
-        compra.setDescricao(salvarCompraParceladaDTO.descricao());
-        compra.setPrimeiroMes(salvarCompraParceladaDTO.primeiroMes().atDay(1));
-        compra.setObservacoes(TextoUtil.textoOuNulo(salvarCompraParceladaDTO.observacoes()));
-        compra.setCartao(buscarCartaoDeCredito(salvarCompraParceladaDTO.idCartao()));
-        compra.setCategoria(salvarCompraParceladaDTO.idCategoria() == null ? null : categoriaService.buscarDoTipo(salvarCompraParceladaDTO.idCategoria(), TipoCategoria.DESPESA));
+    private void validarEmAberto(ParcelaDTO parcela) {
+        if (parcela.situacao() == SituacaoParcela.PAGA) {
+            log.error("Essa parcela já está paga!");
+            throw new ParcelaJaPagaException("Essa parcela já está paga!");
+        }
+    }
+
+    private List<ParcelaDTO> naSituacao(List<ParcelaDTO> cronograma, SituacaoParcela situacao) {
+        return cronograma.stream()
+                .filter(parcela -> parcela.situacao() == situacao)
+                .toList();
+    }
+
+    private BigDecimal valorPago(List<ParcelaDTO> pagas) {
+        return pagas.stream()
+                .map(ParcelaDTO::valor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     private Cartao buscarCartaoDeCredito(UUID idCartao) {

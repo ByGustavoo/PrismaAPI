@@ -33,10 +33,16 @@ public record VariacaoDTO(
             return semPercentual(diferenca);
         }
 
-        var percentual = diferenca
+        return comPercentual(diferenca, percentual(diferenca, base));
+    }
+
+    private static BigDecimal percentual(BigDecimal diferenca, BigDecimal base) {
+        return diferenca
                 .multiply(BigDecimal.valueOf(100))
                 .divide(base.abs(), CASAS_DO_PERCENTUAL + 2, RoundingMode.HALF_UP);
+    }
 
+    private static VariacaoDTO comPercentual(BigDecimal diferenca, BigDecimal percentual) {
         if (percentual.abs().compareTo(LIMITE_DO_PERCENTUAL) > 0) {
             return semPercentual(diferenca);
         }

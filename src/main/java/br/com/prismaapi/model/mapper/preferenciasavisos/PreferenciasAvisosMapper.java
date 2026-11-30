@@ -17,6 +17,10 @@ public interface PreferenciasAvisosMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
+    PreferenciasAvisos toEntity(PreferenciasAvisosDTO preferenciasAvisosDTO);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "dataAtualizacao", ignore = true)
     void updateEntity(PreferenciasAvisosDTO preferenciasAvisosDTO, @MappingTarget PreferenciasAvisos preferenciasAvisos);
 
     default List<TipoAviso> toLista(Set<TipoAviso> tipos) {

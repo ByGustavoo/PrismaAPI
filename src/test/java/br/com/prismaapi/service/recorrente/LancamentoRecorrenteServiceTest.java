@@ -36,7 +36,7 @@ class LancamentoRecorrenteServiceTest extends AbstractTest {
     void lancaSozinhaTest() {
         var despesa = buscar(recorrenteRepository, recorrente -> recorrente.getDescricao().equals("Streaming"));
 
-        var lancaSozinha = Assertions.assertDoesNotThrow(() -> LancamentoRecorrenteService.lancaSozinha(despesa));
+        var lancaSozinha = Assertions.assertDoesNotThrow(() -> lancamentoRecorrenteService.lancaSozinha(despesa));
         Assertions.assertNotNull(lancaSozinha);
     }
 }

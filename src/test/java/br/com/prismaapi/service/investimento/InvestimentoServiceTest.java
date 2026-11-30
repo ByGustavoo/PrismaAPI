@@ -109,7 +109,7 @@ class InvestimentoServiceTest extends AbstractTest {
     }
 
     @Test
-    void registrarAporteTest() {
+    void salvarAporteTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
@@ -120,12 +120,12 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Aporte mensal");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarAporte(idInvestimento, salvarAporteInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarAporte(idInvestimento, salvarAporteInvestimentoDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
-    void registrarResgateTest() {
+    void salvarResgateTest() {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
@@ -135,12 +135,12 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Conserto do carro");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarResgate(idInvestimento, salvarResgateInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarResgate(idInvestimento, salvarResgateInvestimentoDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
-    void registrarSaldoTest() {
+    void salvarSaldoTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
         var salvarSaldoInvestimentoDTO = new SalvarSaldoInvestimentoDTO(
@@ -148,12 +148,12 @@ class InvestimentoServiceTest extends AbstractTest {
                 LocalDate.now(),
                 "Extrato do mês");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarSaldo(idInvestimento, salvarSaldoInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarSaldo(idInvestimento, salvarSaldoInvestimentoDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
-    void registrarCompraTest() {
+    void salvarCompraTest() {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
@@ -165,12 +165,12 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Aproveitando a queda");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarCompra(idInvestimento, salvarCompraAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCompra(idInvestimento, salvarCompraAcaoDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
-    void registrarVendaTest() {
+    void salvarVendaTest() {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
@@ -182,12 +182,12 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Realizando lucro");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarVenda(idInvestimento, salvarVendaAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarVenda(idInvestimento, salvarVendaAcaoDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
-    void registrarCotacaoTest() {
+    void salvarCotacaoTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
         var salvarCotacaoAcaoDTO = new SalvarCotacaoAcaoDTO(
@@ -195,7 +195,7 @@ class InvestimentoServiceTest extends AbstractTest {
                 LocalDate.now(),
                 "Home broker");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.registrarCotacao(idInvestimento, salvarCotacaoAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCotacao(idInvestimento, salvarCotacaoAcaoDTO));
         Assertions.assertNotNull(investimento);
     }
 

@@ -17,7 +17,7 @@ class MetaControllerTest extends AbstractControllerTest {
 
     private String salvarMetaRequest;
     private String atualizarMetaRequest;
-    private String registrarPrecoRequest;
+    private String salvarPrecoRequest;
 
     @Autowired
     private MetaRepository metaRepository;
@@ -32,8 +32,8 @@ class MetaControllerTest extends AbstractControllerTest {
             atualizarMetaRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/meta/atualizarMetaRequest.json")));
         }
 
-        if (registrarPrecoRequest == null) {
-            registrarPrecoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/meta/registrarPrecoRequest.json")));
+        if (salvarPrecoRequest == null) {
+            salvarPrecoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/meta/salvarPrecoRequest.json")));
         }
     }
 
@@ -55,10 +55,10 @@ class MetaControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    void registrarPrecoTest() throws Exception {
+    void salvarPrecoTest() throws Exception {
         var idMeta = buscar(metaRepository, meta -> meta.getNome().equals("Notebook para edição")).getId();
 
-        testPost("/v1/metas/" + idMeta + "/precos", registrarPrecoRequest.formatted(LocalDate.now()));
+        testPost("/v1/metas/" + idMeta + "/precos", salvarPrecoRequest.formatted(LocalDate.now()));
     }
 
     @Test

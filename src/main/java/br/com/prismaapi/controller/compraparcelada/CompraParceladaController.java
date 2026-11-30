@@ -32,6 +32,11 @@ public class CompraParceladaController implements CompraParceladaDocs {
     }
 
     @Override
+    public ResponseEntity<PagamentoParcelaDTO> salvarPagamentoParcela(UUID id, Integer numero) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(compraParceladaService.salvarPagamento(id, numero));
+    }
+
+    @Override
     public ResponseEntity<CompraParceladaDTO> atualizarCompraParcelada(UUID id, SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
         return ResponseEntity.ok(compraParceladaService.atualizar(id, salvarCompraParceladaDTO));
     }
@@ -40,11 +45,6 @@ public class CompraParceladaController implements CompraParceladaDocs {
     public ResponseEntity<Void> deletarCompraParcelada(UUID id) {
         compraParceladaService.deletar(id);
         return ResponseEntity.noContent().build();
-    }
-
-    @Override
-    public ResponseEntity<PagamentoParcelaDTO> registrarPagamentoParcela(UUID id, Integer numero) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(compraParceladaService.registrarPagamento(id, numero));
     }
 
     @Override

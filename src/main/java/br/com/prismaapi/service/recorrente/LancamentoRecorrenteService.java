@@ -4,7 +4,6 @@ import br.com.prismaapi.config.cache.LimparCachesDeLancamento;
 import br.com.prismaapi.enums.FormaLancamento;
 import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.Situacao;
-import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.TipoLancamento;
@@ -12,8 +11,10 @@ import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
+import br.com.prismaapi.model.mapper.lancamento.LancamentoMapper;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
+import br.com.prismaapi.util.SaldoUtil;
 import br.com.prismaapi.util.TextoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class LancamentoRecorrenteService {
 
+    private final LancamentoMapper lancamentoMapper;
     private final RecorrenteRepository recorrenteRepository;
     private final LancamentoRepository lancamentoRepository;
 
@@ -73,17 +75,20 @@ public class LancamentoRecorrenteService {
         for (; !vencimento.isAfter(hoje); vencimento = frequencia.proximaOcorrencia(vencimento, recorrente.getDiaVencimento())) {
             if (!origemAtiva(conta, cartao) || jaLancada(recorrente, conta, cartao, vencimento, existentes)) continue;
 
-            existentes.add(lancamentoRepository.save(novoLancamento(recorrente, conta, cartao, vencimento)));
+            existentes.add(lancamentoRepository.save(lancarNaOrigem(recorrente, conta, cartao, vencimento)));
             lancadas++;
         }
 
         recorrente.setProximoVencimento(vencimento);
+        registrarNoLog(recorrente, lancadas);
 
+        return lancadas;
+    }
+
+    private void registrarNoLog(Recorrente recorrente, int lancadas) {
         if (lancadas > 0) {
             log.info("Recorrente lançada! - Descrição: {} - Tipo: {} - Lançamentos: {}", recorrente.getDescricao(), recorrente.getTipo(), lancadas);
         }
-
-        return lancadas;
     }
 
     private List<Lancamento> existentes(List<Recorrente> recorrentes, LocalDate hoje) {
@@ -96,45 +101,27 @@ public class LancamentoRecorrenteService {
         return new ArrayList<>(lancamentoRepository.buscarComOrigemEntre(inicio, hoje.plusMonths(1)));
     }
 
-    private static boolean vencida(Recorrente recorrente, LocalDate hoje) {
+    private boolean vencida(Recorrente recorrente, LocalDate hoje) {
         return lancaSozinha(recorrente) && !recorrente.getProximoVencimento().isAfter(hoje);
     }
 
-    public static boolean lancaSozinha(Recorrente recorrente) {
+    public boolean lancaSozinha(Recorrente recorrente) {
         return recorrente.getSituacao() == SituacaoRecorrente.ATIVO
                 && Boolean.TRUE.equals(recorrente.getLancarAutomaticamente())
                 && recorrente.getCategoria() != null;
     }
 
-    private static Lancamento novoLancamento(Recorrente recorrente, Conta conta, Cartao cartao, LocalDate vencimento) {
-        var lancamento = new Lancamento();
-        var tipo = tipoDoLancamento(recorrente);
+    private Lancamento lancarNaOrigem(Recorrente recorrente, Conta conta, Cartao cartao, LocalDate vencimento) {
+        var forma = cartao != null ? FormaLancamento.CARTAO_CREDITO : FormaLancamento.CONTA;
+        var efeito = tipoDoLancamento(recorrente) == TipoLancamento.RECEITA ? recorrente.getValor() : recorrente.getValor().negate();
 
-        lancamento.setTipo(tipo);
-        lancamento.setConta(conta);
-        lancamento.setCartao(cartao);
-        lancamento.setData(vencimento);
-        lancamento.setRecorrente(recorrente);
-        lancamento.setValor(recorrente.getValor());
-        lancamento.setCategoria(recorrente.getCategoria());
-        lancamento.setDescricao(recorrente.getDescricao());
-        lancamento.setSituacao(SituacaoLancamento.PAGO);
-        lancamento.setForma(cartao != null ? FormaLancamento.CARTAO_CREDITO : FormaLancamento.CONTA);
+        SaldoUtil.movimentar(conta, efeito);
+        SaldoUtil.movimentarVale(cartao, efeito);
 
-        var efeito = tipo == TipoLancamento.RECEITA ? recorrente.getValor() : recorrente.getValor().negate();
-
-        if (conta != null) {
-            conta.setSaldo(conta.getSaldo().add(efeito));
-        }
-
-        if (cartao != null && cartao.getSaldo() != null) {
-            cartao.setSaldo(cartao.getSaldo().add(efeito));
-        }
-
-        return lancamento;
+        return lancamentoMapper.toLancamentoDaRecorrente(recorrente, conta, cartao, vencimento, forma);
     }
 
-    private static boolean jaLancada(Recorrente recorrente, Conta conta, Cartao cartao, LocalDate vencimento, List<Lancamento> existentes) {
+    private boolean jaLancada(Recorrente recorrente, Conta conta, Cartao cartao, LocalDate vencimento, List<Lancamento> existentes) {
         var tipo = tipoDoLancamento(recorrente);
         var descricao = TextoUtil.normalizar(recorrente.getDescricao());
 
@@ -147,16 +134,16 @@ public class LancamentoRecorrenteService {
                         : TextoUtil.normalizar(lancamento.getDescricao()).equals(descricao));
     }
 
-    private static TipoLancamento tipoDoLancamento(Recorrente recorrente) {
+    private TipoLancamento tipoDoLancamento(Recorrente recorrente) {
         return TipoLancamento.valueOf(recorrente.getTipo().name());
     }
 
-    private static boolean mesmaOrigem(Lancamento lancamento, Conta conta, Cartao cartao) {
+    private boolean mesmaOrigem(Lancamento lancamento, Conta conta, Cartao cartao) {
         if (conta != null) return lancamento.getConta() != null && Objects.equals(lancamento.getConta().getId(), conta.getId());
         return lancamento.getCartao() != null && Objects.equals(lancamento.getCartao().getId(), cartao.getId());
     }
 
-    private static boolean mesmaOcorrencia(Frequencia frequencia, LocalDate data, LocalDate vencimento) {
+    private boolean mesmaOcorrencia(Frequencia frequencia, LocalDate data, LocalDate vencimento) {
         if (frequencia == Frequencia.SEMANAL || frequencia == Frequencia.QUINZENAL) {
             return Math.abs(ChronoUnit.DAYS.between(data, vencimento)) <= 3;
         }
@@ -164,17 +151,17 @@ public class LancamentoRecorrenteService {
         return YearMonth.from(data).equals(YearMonth.from(vencimento));
     }
 
-    private static Conta contaDoLancamento(Recorrente recorrente) {
+    private Conta contaDoLancamento(Recorrente recorrente) {
         if (recorrente.getConta() != null) return recorrente.getConta();
         return recorrente.getCartao().getTipo() == TipoCartao.DEBITO ? recorrente.getCartao().getConta() : null;
     }
 
-    private static Cartao cartaoDoLancamento(Recorrente recorrente) {
+    private Cartao cartaoDoLancamento(Recorrente recorrente) {
         var cartao = recorrente.getCartao();
         return cartao != null && cartao.getTipo() != TipoCartao.DEBITO ? cartao : null;
     }
 
-    private static boolean origemAtiva(Conta conta, Cartao cartao) {
+    private boolean origemAtiva(Conta conta, Cartao cartao) {
         if (conta != null) return conta.getSituacao() == Situacao.ATIVO;
         return cartao != null && cartao.getSituacao() == Situacao.ATIVO;
     }

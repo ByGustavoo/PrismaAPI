@@ -6,6 +6,7 @@ import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
 import br.com.prismaapi.model.entity.meta.Meta;
 import br.com.prismaapi.model.entity.metapreco.MetaPreco;
 import br.com.prismaapi.model.mapper.metapreco.MetaPrecoMapper;
+import br.com.prismaapi.model.mapper.texto.TextoMapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -13,7 +14,7 @@ import org.mapstruct.MappingTarget;
 import java.time.LocalDate;
 import java.util.List;
 
-@Mapper(componentModel = "spring", uses = MetaPrecoMapper.class)
+@Mapper(componentModel = "spring", uses = {MetaPrecoMapper.class, TextoMapper.class})
 public interface MetaMapper {
 
     @Mapping(target = "id", source = "meta.id")
@@ -24,10 +25,16 @@ public interface MetaMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
+    @Mapping(target = "url", qualifiedByName = "textoOuNulo")
+    @Mapping(target = "urlImagem", qualifiedByName = "textoOuNulo")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
     Meta toEntity(SalvarMetaDTO salvarMetaDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
+    @Mapping(target = "url", qualifiedByName = "textoOuNulo")
+    @Mapping(target = "urlImagem", qualifiedByName = "textoOuNulo")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
     void updateEntity(AtualizarMetaDTO atualizarMetaDTO, @MappingTarget Meta meta);
 }

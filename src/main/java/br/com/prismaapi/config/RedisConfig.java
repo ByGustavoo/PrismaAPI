@@ -115,12 +115,24 @@ public class RedisConfig implements CachingConfigurer {
 
     @Bean
     public RedisCacheConfiguration redisCacheConfiguration() {
+        var serializador = GenericJacksonJsonRedisSerializer.builder()
+                .customize(mapper -> mapper.setDefaultTyping(tipagemDoCache()))
+                .build();
+
+        return RedisCacheConfiguration.defaultCacheConfig()
+                .entryTtl(Duration.ofMinutes(15))
+                .disableCachingNullValues()
+                .serializeKeysWith(SerializationPair.fromSerializer(new StringRedisSerializer()))
+                .serializeValuesWith(SerializationPair.fromSerializer(serializador));
+    }
+
+    private DefaultTypeResolverBuilder tipagemDoCache() {
         var validador = BasicPolymorphicTypeValidator.builder()
                 .allowIfSubType("br.com.prismaapi.")
                 .allowIfSubType("java.")
                 .build();
 
-        var tipagem = new DefaultTypeResolverBuilder(validador, DefaultTyping.NON_FINAL, JsonTypeInfo.As.PROPERTY) {
+        return new DefaultTypeResolverBuilder(validador, DefaultTyping.NON_FINAL, JsonTypeInfo.As.PROPERTY) {
 
             @Override
             public boolean useForType(JavaType tipo) {
@@ -138,15 +150,5 @@ public class RedisConfig implements CachingConfigurer {
                 };
             }
         };
-
-        var serializador = GenericJacksonJsonRedisSerializer.builder()
-                .customize(mapper -> mapper.setDefaultTyping(tipagem))
-                .build();
-
-        return RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(15))
-                .disableCachingNullValues()
-                .serializeKeysWith(SerializationPair.fromSerializer(new StringRedisSerializer()))
-                .serializeValuesWith(SerializationPair.fromSerializer(serializador));
     }
 }

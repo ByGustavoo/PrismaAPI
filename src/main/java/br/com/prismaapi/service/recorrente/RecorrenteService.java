@@ -10,9 +10,12 @@ import br.com.prismaapi.exceptions.CategoriaObrigatoriaException;
 import br.com.prismaapi.exceptions.OrigemDeReceitaInvalidaException;
 import br.com.prismaapi.exceptions.OrigemInexistenteException;
 import br.com.prismaapi.exceptions.RecorrenteNaoEncontradaException;
+import br.com.prismaapi.model.dto.lancamento.OrigemLancamento;
+import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
 import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesDTO;
 import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.model.mapper.recorrente.RecorrenteMapper;
@@ -51,28 +54,15 @@ public class RecorrenteService {
     public ResumoRecorrentesDTO resumir() {
         log.info("Resumindo as recorrentes...");
         var hoje = LocalDate.now();
-
-        var recorrentes = recorrenteRepository.buscarComOrigemECategoria()
-                .stream()
-                .map(recorrente -> toDTO(recorrente, hoje))
-                .sorted(Comparator.comparing((RecorrenteDTO recorrente) -> recorrente.situacao() != SituacaoRecorrente.ATIVO)
-                        .thenComparing(RecorrenteDTO::proximoVencimento)
-                        .thenComparing(RecorrenteDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
-                .toList();
-
+        var recorrentes = listarOrdenadas(hoje);
         var custoMensal = somarPorMes(recorrentes, TipoRecorrente.DESPESA);
-
-        var vencendoEmBreve = recorrentes.stream()
-                .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA))
-                .filter(recorrente -> !recorrente.proximoVencimento().isAfter(hoje.plusDays(7)))
-                .toList();
 
         return new ResumoRecorrentesDTO(
                 recorrentes,
                 custoMensal,
                 custoMensal.multiply(BigDecimal.valueOf(12)),
                 somarPorMes(recorrentes, TipoRecorrente.RECEITA),
-                vencendoEmBreve);
+                vencendoEmBreve(recorrentes, hoje));
     }
 
     @Transactional
@@ -80,9 +70,10 @@ public class RecorrenteService {
     public RecorrenteDTO salvar(SalvarRecorrenteDTO salvarRecorrenteDTO) {
         log.info("Salvando a recorrente... - Descrição: {} - Tipo: {}", salvarRecorrenteDTO.descricao(), salvarRecorrenteDTO.tipo());
         var hoje = LocalDate.now();
-        var recorrente = recorrenteMapper.toEntity(salvarRecorrenteDTO);
+        var diaVencimento = diaDoVencimento(null, salvarRecorrenteDTO.proximoVencimento());
+        var recorrente = recorrenteMapper.toEntity(salvarRecorrenteDTO, vinculos(salvarRecorrenteDTO), diaVencimento);
 
-        preencher(recorrente, salvarRecorrenteDTO, hoje);
+        prepararLancamentoAutomatico(recorrente, hoje);
         recorrenteRepository.save(recorrente);
         lancamentoRecorrenteService.lancar(recorrente, hoje);
 
@@ -95,9 +86,10 @@ public class RecorrenteService {
         log.info("Atualizando a recorrente... - ID: [{}]", id);
         var hoje = LocalDate.now();
         var recorrente = buscar(id);
+        var diaVencimento = diaDoVencimento(recorrente.getDiaVencimento(), salvarRecorrenteDTO.proximoVencimento());
 
-        recorrenteMapper.updateEntity(salvarRecorrenteDTO, recorrente);
-        preencher(recorrente, salvarRecorrenteDTO, hoje);
+        recorrenteMapper.updateEntity(salvarRecorrenteDTO, vinculos(salvarRecorrenteDTO), diaVencimento, recorrente);
+        prepararLancamentoAutomatico(recorrente, hoje);
         lancamentoRecorrenteService.lancar(recorrente, hoje);
 
         return toDTO(recorrente, hoje);
@@ -113,20 +105,9 @@ public class RecorrenteService {
     public Recorrente repetir(Lancamento lancamento, Frequencia frequencia) {
         log.info("Repetindo o lançamento... - Descrição: {} - Frequência: {}", lancamento.getDescricao(), frequencia);
         var hoje = LocalDate.now();
-        var recorrente = new Recorrente();
-
-        recorrente.setFrequencia(frequencia);
-        recorrente.setConta(lancamento.getConta());
-        recorrente.setCartao(lancamento.getCartao());
-        recorrente.setValor(lancamento.getValor());
-        recorrente.setLancarAutomaticamente(true);
-        recorrente.setCategoria(lancamento.getCategoria());
-        recorrente.setDescricao(lancamento.getDescricao());
-        recorrente.setSituacao(SituacaoRecorrente.ATIVO);
-        recorrente.setTipo(TipoRecorrente.valueOf(lancamento.getTipo().name()));
-        recorrente.setDiaVencimento((short) lancamento.getData().getDayOfMonth());
-        recorrente.setProximoVencimento(frequencia.proximaOcorrencia(lancamento.getData(), recorrente.getDiaVencimento()));
-        recorrente.setProximoVencimento(vencimentoAPartirDe(recorrente, hoje));
+        var diaVencimento = (short) lancamento.getData().getDayOfMonth();
+        var proximoVencimento = frequencia.ocorrenciaDesde(frequencia.proximaOcorrencia(lancamento.getData(), diaVencimento), hoje, diaVencimento);
+        var recorrente = recorrenteMapper.toRecorrente(lancamento, frequencia, diaVencimento, proximoVencimento);
 
         recorrenteRepository.save(recorrente);
         lancamento.setRecorrente(recorrente);
@@ -143,47 +124,31 @@ public class RecorrenteService {
                 });
     }
 
+    private List<RecorrenteDTO> listarOrdenadas(LocalDate hoje) {
+        return recorrenteRepository.buscarComOrigemECategoria()
+                .stream()
+                .map(recorrente -> toDTO(recorrente, hoje))
+                .sorted(Comparator.comparing((RecorrenteDTO recorrente) -> recorrente.situacao() != SituacaoRecorrente.ATIVO)
+                        .thenComparing(RecorrenteDTO::proximoVencimento)
+                        .thenComparing(RecorrenteDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
+                .toList();
+    }
+
     private RecorrenteDTO toDTO(Recorrente recorrente, LocalDate hoje) {
         return recorrenteMapper.toDTO(recorrente, vencimentoAPartirDe(recorrente, hoje));
     }
 
-    private static LocalDate vencimentoAPartirDe(Recorrente recorrente, LocalDate hoje) {
-        return recorrente.getFrequencia().ocorrenciaDesde(recorrente.getProximoVencimento(), hoje, recorrente.getDiaVencimento());
+    private VinculosLancamento vinculos(SalvarRecorrenteDTO salvarRecorrenteDTO) {
+        var origem = buscarOrigem(salvarRecorrenteDTO.idOrigem(), salvarRecorrenteDTO.tipo());
+        var categoria = salvarRecorrenteDTO.idCategoria() == null ? null : categoriaService.buscarDoTipo(salvarRecorrenteDTO.idCategoria(), TipoCategoria.valueOf(salvarRecorrenteDTO.tipo().name()));
+
+        return VinculosLancamento.de(origem, categoria, null);
     }
 
-    private static Short diaDoVencimento(Short diaAtual, LocalDate vencimento) {
-        var mesmoDia = diaAtual != null && vencimento.getDayOfMonth() == Math.min(diaAtual, vencimento.lengthOfMonth());
-        return mesmoDia ? diaAtual : (short) vencimento.getDayOfMonth();
-    }
-
-    private void preencher(Recorrente recorrente, SalvarRecorrenteDTO salvarRecorrenteDTO, LocalDate hoje) {
-        recorrente.setDiaVencimento(diaDoVencimento(recorrente.getDiaVencimento(), salvarRecorrenteDTO.proximoVencimento()));
-        recorrente.setDescricao(salvarRecorrenteDTO.descricao());
-        recorrente.setObservacoes(TextoUtil.textoOuNulo(salvarRecorrenteDTO.observacoes()));
-
-        recorrente.setConta(null);
-        recorrente.setCartao(null);
-
-        vincularOrigem(recorrente, salvarRecorrenteDTO.idOrigem());
-        recorrente.setCategoria(salvarRecorrenteDTO.idCategoria() == null ? null : categoriaService.buscarDoTipo(salvarRecorrenteDTO.idCategoria(), TipoCategoria.valueOf(recorrente.getTipo().name())));
-
-        if (Boolean.TRUE.equals(recorrente.getLancarAutomaticamente()) && recorrente.getCategoria() == null) {
-            log.error("Escolha a categoria para a recorrente ser lançada automaticamente!");
-            throw new CategoriaObrigatoriaException("Escolha a categoria para a recorrente ser lançada automaticamente!");
-        }
-
-        if (LancamentoRecorrenteService.lancaSozinha(recorrente)) {
-            recorrente.setProximoVencimento(vencimentoAPartirDe(recorrente, hoje));
-        }
-    }
-
-    private void vincularOrigem(Recorrente recorrente, UUID idOrigem) {
+    private OrigemLancamento buscarOrigem(UUID idOrigem, TipoRecorrente tipo) {
         var conta = contaRepository.findById(idOrigem);
 
-        if (conta.isPresent()) {
-            recorrente.setConta(conta.get());
-            return;
-        }
+        if (conta.isPresent()) return new OrigemLancamento(conta.get(), null);
 
         var cartao = cartaoRepository.findById(idOrigem)
                 .orElseThrow(() -> {
@@ -191,27 +156,58 @@ public class RecorrenteService {
                     return new OrigemInexistenteException("Escolha a conta ou o cartão da recorrente!");
                 });
 
-        if (recorrente.getTipo() == TipoRecorrente.RECEITA && (cartao.getTipo() == TipoCartao.CREDITO || cartao.getTipo() == TipoCartao.DEBITO)) {
+        validarCartaoDeOrigem(cartao, tipo);
+
+        return new OrigemLancamento(null, cartao);
+    }
+
+    private void validarCartaoDeOrigem(Cartao cartao, TipoRecorrente tipo) {
+        if (tipo == TipoRecorrente.RECEITA && (cartao.getTipo() == TipoCartao.CREDITO || cartao.getTipo() == TipoCartao.DEBITO)) {
             log.error("Uma receita só entra em conta ou em cartão de vale!");
             throw new OrigemDeReceitaInvalidaException("Uma receita só entra em conta ou em cartão de vale!");
         }
-
-        recorrente.setCartao(cartao);
     }
 
-    private static boolean ativa(RecorrenteDTO recorrente, TipoRecorrente tipo) {
+    private void prepararLancamentoAutomatico(Recorrente recorrente, LocalDate hoje) {
+        if (Boolean.TRUE.equals(recorrente.getLancarAutomaticamente()) && recorrente.getCategoria() == null) {
+            log.error("Escolha a categoria para a recorrente ser lançada automaticamente!");
+            throw new CategoriaObrigatoriaException("Escolha a categoria para a recorrente ser lançada automaticamente!");
+        }
+
+        if (lancamentoRecorrenteService.lancaSozinha(recorrente)) {
+            recorrente.setProximoVencimento(vencimentoAPartirDe(recorrente, hoje));
+        }
+    }
+
+    private LocalDate vencimentoAPartirDe(Recorrente recorrente, LocalDate hoje) {
+        return recorrente.getFrequencia().ocorrenciaDesde(recorrente.getProximoVencimento(), hoje, recorrente.getDiaVencimento());
+    }
+
+    private Short diaDoVencimento(Short diaAtual, LocalDate vencimento) {
+        var mesmoDia = diaAtual != null && vencimento.getDayOfMonth() == Math.min(diaAtual, vencimento.lengthOfMonth());
+        return mesmoDia ? diaAtual : (short) vencimento.getDayOfMonth();
+    }
+
+    private List<RecorrenteDTO> vencendoEmBreve(List<RecorrenteDTO> recorrentes, LocalDate hoje) {
+        return recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA))
+                .filter(recorrente -> !recorrente.proximoVencimento().isAfter(hoje.plusDays(7)))
+                .toList();
+    }
+
+    private boolean ativa(RecorrenteDTO recorrente, TipoRecorrente tipo) {
         return recorrente.tipo() == tipo && recorrente.situacao() == SituacaoRecorrente.ATIVO;
     }
 
-    private static BigDecimal somarPorMes(List<RecorrenteDTO> recorrentes, TipoRecorrente tipo) {
+    private BigDecimal somarPorMes(List<RecorrenteDTO> recorrentes, TipoRecorrente tipo) {
         return recorrentes.stream()
                 .filter(recorrente -> ativa(recorrente, tipo))
-                .map(RecorrenteService::valorPorMes)
+                .map(this::valorPorMes)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal valorPorMes(RecorrenteDTO recorrente) {
+    private BigDecimal valorPorMes(RecorrenteDTO recorrente) {
         var valor = recorrente.valor();
 
         return switch (recorrente.frequencia()) {
@@ -225,7 +221,7 @@ public class RecorrenteService {
         };
     }
 
-    private static BigDecimal porMes(BigDecimal valor, int meses) {
+    private BigDecimal porMes(BigDecimal valor, int meses) {
         return valor.divide(BigDecimal.valueOf(meses), 10, RoundingMode.HALF_UP);
     }
 }

@@ -12,8 +12,10 @@ import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.exceptions.*;
 import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoDTO;
 import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.OrigemLancamento;
 import br.com.prismaapi.model.dto.lancamento.PaginaLancamentosDTO;
 import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -25,7 +27,7 @@ import br.com.prismaapi.repository.lancamento.LancamentoSpecification;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.service.recorrente.RecorrenteService;
 import br.com.prismaapi.util.PeriodoUtil;
-import br.com.prismaapi.util.TextoUtil;
+import br.com.prismaapi.util.SaldoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -79,8 +81,9 @@ public class LancamentoService {
     @LimparCachesDeLancamento
     public LancamentoDTO salvar(SalvarLancamentoDTO salvarLancamentoDTO) {
         log.info("Salvando o lançamento... - Descrição: {} - Tipo: {}", salvarLancamentoDTO.descricao(), salvarLancamentoDTO.tipo());
-        var lancamento = lancamentoMapper.toEntity(salvarLancamentoDTO);
-        preencher(lancamento, salvarLancamentoDTO);
+        validarSituacao(salvarLancamentoDTO);
+
+        var lancamento = lancamentoMapper.toEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO));
         movimentarSaldos(lancamento, BigDecimal.ONE);
 
         lancamentoRepository.save(lancamento);
@@ -97,9 +100,10 @@ public class LancamentoService {
 
         recusarLancamentoGerado(lancamento);
         movimentarSaldos(lancamento, BigDecimal.ONE.negate());
+        validarSituacao(salvarLancamentoDTO);
 
-        lancamentoMapper.updateEntity(salvarLancamentoDTO, lancamento);
-        preencher(lancamento, salvarLancamentoDTO);
+        lancamentoMapper.updateEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO), lancamento);
+        limparPagamentoDeFaturaForaDoCartao(lancamento);
         movimentarSaldos(lancamento, BigDecimal.ONE);
         repetir(lancamento, salvarLancamentoDTO.repeticao());
 
@@ -136,40 +140,21 @@ public class LancamentoService {
                 });
     }
 
-    private void preencher(Lancamento lancamento, SalvarLancamentoDTO salvarLancamentoDTO) {
-        validarSituacao(salvarLancamentoDTO);
+    private VinculosLancamento vinculos(SalvarLancamentoDTO salvarLancamentoDTO) {
+        var origem = buscarOrigem(salvarLancamentoDTO.idOrigem(), salvarLancamentoDTO.tipo());
+        var transferencia = salvarLancamentoDTO.tipo() == TipoLancamento.TRANSFERENCIA;
+        var contaDestino = transferencia ? buscarContaDestino(salvarLancamentoDTO.idContaDestino(), origem.conta()) : null;
+        var categoria = transferencia ? null : categoriaService.buscarDoTipo(salvarLancamentoDTO.idCategoria(), TipoCategoria.valueOf(salvarLancamentoDTO.tipo().name()));
 
-        lancamento.setDescricao(salvarLancamentoDTO.descricao());
-        lancamento.setObservacoes(TextoUtil.textoOuNulo(salvarLancamentoDTO.observacoes()));
+        validarForma(origem.cartao() != null, salvarLancamentoDTO.forma());
 
-        lancamento.setConta(null);
-        lancamento.setCartao(null);
-        lancamento.setCategoria(null);
-        lancamento.setContaDestino(null);
-
-        vincularOrigem(lancamento, salvarLancamentoDTO.idOrigem());
-
-        if (salvarLancamentoDTO.tipo() == TipoLancamento.TRANSFERENCIA) {
-            vincularContaDestino(lancamento, salvarLancamentoDTO.idContaDestino());
-        } else {
-            lancamento.setCategoria(categoriaService.buscarDoTipo(salvarLancamentoDTO.idCategoria(), TipoCategoria.valueOf(salvarLancamentoDTO.tipo().name())));
-        }
-
-        validarForma(lancamento, salvarLancamentoDTO.forma());
-
-        if (lancamento.getCartao() == null || lancamento.getTipo() != TipoLancamento.DESPESA) {
-            lancamento.setDataPagamentoFatura(null);
-            lancamento.setContaPagamentoFatura(null);
-        }
+        return VinculosLancamento.de(origem, categoria, contaDestino);
     }
 
-    private void vincularOrigem(Lancamento lancamento, UUID idOrigem) {
+    private OrigemLancamento buscarOrigem(UUID idOrigem, TipoLancamento tipo) {
         var conta = contaRepository.findById(idOrigem);
 
-        if (conta.isPresent()) {
-            lancamento.setConta(conta.get());
-            return;
-        }
+        if (conta.isPresent()) return new OrigemLancamento(conta.get(), null);
 
         var cartao = cartaoRepository.findById(idOrigem)
                 .orElseThrow(() -> {
@@ -177,20 +162,12 @@ public class LancamentoService {
                     return new OrigemInexistenteException("A conta informada não existe!");
                 });
 
-        if (cartao.getTipo() == TipoCartao.DEBITO) {
-            log.error("O cartão de débito não é origem de lançamento: escolha a conta que ele movimenta!");
-            throw new OrigemCartaoDeDebitoException("O cartão de débito não é origem de lançamento: escolha a conta que ele movimenta!");
-        }
+        validarCartaoDeOrigem(cartao, tipo);
 
-        if (lancamento.getTipo() == TipoLancamento.RECEITA && cartao.getTipo() == TipoCartao.CREDITO) {
-            log.error("Uma receita só entra em conta ou em cartão de vale!");
-            throw new OrigemDeReceitaInvalidaException("Uma receita só entra em conta ou em cartão de vale!");
-        }
-
-        lancamento.setCartao(cartao);
+        return new OrigemLancamento(null, cartao);
     }
 
-    private void vincularContaDestino(Lancamento lancamento, UUID idContaDestino) {
+    private Conta buscarContaDestino(UUID idContaDestino, Conta origem) {
         var contaDestino = Optional.ofNullable(idContaDestino)
                 .flatMap(contaRepository::findById)
                 .orElseThrow(() -> {
@@ -198,55 +175,70 @@ public class LancamentoService {
                     return new ContaDestinoInexistenteException("A conta de destino informada não existe!");
                 });
 
-        if (lancamento.getConta() == null) {
+        validarTransferencia(origem, contaDestino);
+
+        return contaDestino;
+    }
+
+    private void validarCartaoDeOrigem(Cartao cartao, TipoLancamento tipo) {
+        if (cartao.getTipo() == TipoCartao.DEBITO) {
+            log.error("O cartão de débito não é origem de lançamento: escolha a conta que ele movimenta!");
+            throw new OrigemCartaoDeDebitoException("O cartão de débito não é origem de lançamento: escolha a conta que ele movimenta!");
+        }
+
+        if (tipo == TipoLancamento.RECEITA && cartao.getTipo() == TipoCartao.CREDITO) {
+            log.error("Uma receita só entra em conta ou em cartão de vale!");
+            throw new OrigemDeReceitaInvalidaException("Uma receita só entra em conta ou em cartão de vale!");
+        }
+    }
+
+    private void validarTransferencia(Conta origem, Conta contaDestino) {
+        if (origem == null) {
             log.error("A transferência precisa sair de uma conta!");
             throw new OrigemTransferenciaInvalidaException("A transferência precisa sair de uma conta!");
         }
 
-        if (contaDestino.getId().equals(lancamento.getConta().getId())) {
+        if (contaDestino.getId().equals(origem.getId())) {
             log.error("A conta de destino precisa ser diferente da origem!");
             throw new ContaDestinoIgualOrigemException("A conta de destino precisa ser diferente da origem!");
         }
-
-        lancamento.setContaDestino(contaDestino);
     }
 
-    private static void movimentarSaldos(Lancamento lancamento, BigDecimal sentido) {
+    private void limparPagamentoDeFaturaForaDoCartao(Lancamento lancamento) {
+        if (lancamento.getCartao() != null && lancamento.getTipo() == TipoLancamento.DESPESA) return;
+
+        lancamento.setDataPagamentoFatura(null);
+        lancamento.setContaPagamentoFatura(null);
+    }
+
+    private void movimentarSaldos(Lancamento lancamento, BigDecimal sentido) {
         var valor = lancamento.getValor().multiply(sentido);
 
-        movimentar(lancamento.getContaPagamentoFatura(), valor.negate());
+        SaldoUtil.movimentar(lancamento.getContaPagamentoFatura(), valor.negate());
 
-        if (lancamento.getSituacao() != SituacaoLancamento.PAGO) return;
+        if (lancamento.getSituacao() == SituacaoLancamento.PAGO) {
+            movimentarPago(lancamento, valor);
+        }
+    }
 
+    private void movimentarPago(Lancamento lancamento, BigDecimal valor) {
         switch (lancamento.getTipo()) {
             case RECEITA -> {
-                movimentar(lancamento.getConta(), valor);
-                movimentarVale(lancamento.getCartao(), valor);
+                SaldoUtil.movimentar(lancamento.getConta(), valor);
+                SaldoUtil.movimentarVale(lancamento.getCartao(), valor);
             }
             case DESPESA -> {
-                movimentar(lancamento.getConta(), valor.negate());
-                movimentarVale(lancamento.getCartao(), valor.negate());
+                SaldoUtil.movimentar(lancamento.getConta(), valor.negate());
+                SaldoUtil.movimentarVale(lancamento.getCartao(), valor.negate());
             }
             case TRANSFERENCIA -> {
-                movimentar(lancamento.getConta(), valor.negate());
-                movimentar(lancamento.getContaDestino(), valor);
+                SaldoUtil.movimentar(lancamento.getConta(), valor.negate());
+                SaldoUtil.movimentar(lancamento.getContaDestino(), valor);
             }
         }
     }
 
-    private static void movimentar(Conta conta, BigDecimal valor) {
-        if (conta == null) return;
-
-        conta.setSaldo(conta.getSaldo().add(valor));
-    }
-
-    private static void movimentarVale(Cartao cartao, BigDecimal valor) {
-        if (cartao == null || cartao.getSaldo() == null) return;
-
-        cartao.setSaldo(cartao.getSaldo().add(valor));
-    }
-
-    private static void recusarLancamentoGerado(Lancamento lancamento) {
+    private void recusarLancamentoGerado(Lancamento lancamento) {
         if (lancamento.getParcelaPaga() != null) {
             log.error("Este lançamento foi gerado pelo pagamento de uma parcela: desfaça o pagamento na compra parcelada para alterá-lo!");
             throw new LancamentoDePagamentoDeParcelaException("Este lançamento foi gerado pelo pagamento de uma parcela: desfaça o pagamento na compra parcelada para alterá-lo!");
@@ -258,9 +250,7 @@ public class LancamentoService {
         }
     }
 
-    private static void validarForma(Lancamento lancamento, FormaLancamento forma) {
-        var noCartao = lancamento.getCartao() != null;
-
+    private void validarForma(boolean noCartao, FormaLancamento forma) {
         if (noCartao && forma != FormaLancamento.CARTAO_CREDITO) {
             log.error("Um lançamento no cartão precisa ter a forma de pagamento cartão!");
             throw new FormaIncompativelComOrigemException("Um lançamento no cartão precisa ter a forma de pagamento cartão!");
@@ -272,14 +262,14 @@ public class LancamentoService {
         }
     }
 
-    private static void validarSituacao(SalvarLancamentoDTO salvarLancamentoDTO) {
+    private void validarSituacao(SalvarLancamentoDTO salvarLancamentoDTO) {
         if (salvarLancamentoDTO.situacao() == SituacaoLancamento.PAGO && salvarLancamentoDTO.data().isAfter(LocalDate.now())) {
             log.error("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
             throw new LancamentoFuturoConcluidoException("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
         }
     }
 
-    private static void validar(FiltroLancamentoDTO filtro) {
+    private void validar(FiltroLancamentoDTO filtro) {
         PeriodoUtil.validar(filtro.dataInicial(), filtro.dataFinal());
 
         if (filtro.pagina() < 0) {
@@ -293,7 +283,7 @@ public class LancamentoService {
         }
     }
 
-    private static Sort ordenar(FiltroLancamentoDTO filtro) {
+    private Sort ordenar(FiltroLancamentoDTO filtro) {
         var direcao = filtro.direcao() == DirecaoOrdenacao.ASC ? Sort.Direction.ASC : Sort.Direction.DESC;
         var maisRecentes = Sort.by(Sort.Order.desc("data"), Sort.Order.desc("dataCriacao"));
 

@@ -19,6 +19,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,15 +33,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponseDTO> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex, HttpServletRequest pHttpServletRequest) {
 
-        var errors = ex.getFieldErrors()
-                .stream()
-                .collect(Collectors.toMap(FieldError::getField, Function.identity(), GlobalExceptionHandler::maisRelevante, LinkedHashMap::new))
-                .values()
-                .stream()
-                .map(fieldError -> new MethodArgumentNotValidResponseDTO(
-                        fieldError.getField(),
-                        fieldError.getDefaultMessage()))
-                .toList();
+        var errors = errosPorCampo(ex);
 
         var response = new ErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
@@ -827,7 +820,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 
-    private static FieldError maisRelevante(FieldError atual, FieldError outro) {
+    private List<MethodArgumentNotValidResponseDTO> errosPorCampo(MethodArgumentNotValidException ex) {
+        return ex.getFieldErrors()
+                .stream()
+                .collect(Collectors.toMap(FieldError::getField, Function.identity(), this::maisRelevante, LinkedHashMap::new))
+                .values()
+                .stream()
+                .map(fieldError -> new MethodArgumentNotValidResponseDTO(
+                        fieldError.getField(),
+                        fieldError.getDefaultMessage()))
+                .toList();
+    }
+
+    private FieldError maisRelevante(FieldError atual, FieldError outro) {
         return CAMPO_AUSENTE.contains(outro.getCode()) ? outro : atual;
     }
 }

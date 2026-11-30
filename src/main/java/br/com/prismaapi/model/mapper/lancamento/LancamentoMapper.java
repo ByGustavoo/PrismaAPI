@@ -1,19 +1,32 @@
 package br.com.prismaapi.model.mapper.lancamento;
 
+import br.com.prismaapi.enums.FormaLancamento;
+import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.model.dto.lancamento.InvestimentoLancamentoDTO;
 import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
 import br.com.prismaapi.model.dto.lancamento.ParcelaLancamentoDTO;
 import br.com.prismaapi.model.dto.lancamento.RecorrenteLancamentoDTO;
 import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
+import br.com.prismaapi.model.entity.cartao.Cartao;
+import br.com.prismaapi.model.entity.categoria.Categoria;
+import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
+import br.com.prismaapi.model.entity.movimentacaoinvestimento.MovimentacaoInvestimento;
+import br.com.prismaapi.model.entity.parcelapaga.ParcelaPaga;
+import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
+import br.com.prismaapi.model.mapper.texto.TextoMapper;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
-@Mapper(componentModel = "spring", uses = CategoriaMapper.class)
+@Mapper(componentModel = "spring", uses = {CategoriaMapper.class, TextoMapper.class})
 public interface LancamentoMapper {
 
     @Mapping(target = "idContaDestino", source = "contaDestino.id")
@@ -26,32 +39,71 @@ public interface LancamentoMapper {
     LancamentoDTO toDTO(Lancamento lancamento);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "conta", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
+    @Mapping(target = "recorrente", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "parcelaPaga", ignore = true)
-    @Mapping(target = "contaDestino", ignore = true)
+    @Mapping(target = "conta", source = "vinculos.conta")
     @Mapping(target = "dataAtualizacao", ignore = true)
+    @Mapping(target = "cartao", source = "vinculos.cartao")
     @Mapping(target = "dataPagamentoFatura", ignore = true)
     @Mapping(target = "contaPagamentoFatura", ignore = true)
-    @Mapping(target = "recorrente", ignore = true)
+    @Mapping(target = "categoria", source = "vinculos.categoria")
     @Mapping(target = "movimentacaoInvestimento", ignore = true)
-    Lancamento toEntity(SalvarLancamentoDTO salvarLancamentoDTO);
+    @Mapping(target = "contaDestino", source = "vinculos.contaDestino")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    Lancamento toEntity(SalvarLancamentoDTO salvarLancamentoDTO, VinculosLancamento vinculos);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "conta", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
+    @Mapping(target = "recorrente", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "parcelaPaga", ignore = true)
-    @Mapping(target = "contaDestino", ignore = true)
+    @Mapping(target = "conta", source = "vinculos.conta")
     @Mapping(target = "dataAtualizacao", ignore = true)
+    @Mapping(target = "cartao", source = "vinculos.cartao")
     @Mapping(target = "dataPagamentoFatura", ignore = true)
     @Mapping(target = "contaPagamentoFatura", ignore = true)
-    @Mapping(target = "recorrente", ignore = true)
+    @Mapping(target = "categoria", source = "vinculos.categoria")
     @Mapping(target = "movimentacaoInvestimento", ignore = true)
-    void updateEntity(SalvarLancamentoDTO salvarLancamentoDTO, @MappingTarget Lancamento lancamento);
+    @Mapping(target = "contaDestino", source = "vinculos.contaDestino")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    void updateEntity(SalvarLancamentoDTO salvarLancamentoDTO, VinculosLancamento vinculos, @MappingTarget Lancamento lancamento);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "conta", source = "conta")
+    @Mapping(target = "valor", source = "valor")
+    @Mapping(target = "forma", constant = "CONTA")
+    @Mapping(target = "tipo", constant = "DESPESA")
+    @Mapping(target = "situacao", constant = "PAGO")
+    @Mapping(target = "descricao", source = "descricao")
+    @Mapping(target = "categoria", source = "categoria")
+    @Mapping(target = "parcelaPaga", source = "parcelaPaga")
+    @Mapping(target = "data", source = "parcelaPaga.dataPagamento")
+    Lancamento toPagamentoDeParcela(ParcelaPaga parcelaPaga, Conta conta, Categoria categoria, BigDecimal valor, String descricao);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "conta", source = "conta")
+    @Mapping(target = "forma", constant = "CONTA")
+    @Mapping(target = "situacao", constant = "PAGO")
+    @Mapping(target = "descricao", source = "descricao")
+    @Mapping(target = "tipo", constant = "TRANSFERENCIA")
+    @Mapping(target = "data", source = "movimentacao.data")
+    @Mapping(target = "contaDestino", source = "contaDestino")
+    @Mapping(target = "valor", source = "movimentacao.valor")
+    @Mapping(target = "movimentacaoInvestimento", source = "movimentacao")
+    Lancamento toTransferenciaDeInvestimento(MovimentacaoInvestimento movimentacao, String descricao, Conta conta, Conta contaDestino);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "data", source = "data")
+    @Mapping(target = "conta", source = "conta")
+    @Mapping(target = "forma", source = "forma")
+    @Mapping(target = "cartao", source = "cartao")
+    @Mapping(target = "situacao", constant = "PAGO")
+    @Mapping(target = "recorrente", source = "recorrente")
+    @Mapping(target = "valor", source = "recorrente.valor")
+    @Mapping(target = "categoria", source = "recorrente.categoria")
+    @Mapping(target = "descricao", source = "recorrente.descricao")
+    @Mapping(target = "tipo", expression = "java(TipoLancamento.valueOf(recorrente.getTipo().name()))")
+    Lancamento toLancamentoDaRecorrente(Recorrente recorrente, Conta conta, Cartao cartao, LocalDate data, FormaLancamento forma);
 
     default UUID idOrigem(Lancamento lancamento) {
         if (lancamento.getConta() != null) return lancamento.getConta().getId();

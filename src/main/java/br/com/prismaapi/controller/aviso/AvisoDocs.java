@@ -52,6 +52,24 @@ public interface AvisoDocs {
                     adiado volta a NOVO no dia de adiadoAte.""")
     ResponseEntity<List<AvisoDTO>> listarAvisos();
 
+    @GetMapping("/preferencias")
+    @Operation(
+            summary = "Busca as preferências dos avisos",
+            description = """
+                    Retorna os tipos de aviso desligados, a antecedência dos avisos com data (3, 7, 15 ou 30 \
+                    dias), o percentual do limite do cartão que dispara o aviso (70, 80 ou 90) e os lembretes \
+                    de investimento e de meta (15, 30, 60 ou 90 dias).""")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Preferências dos avisos retornadas com sucesso!"),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos();
+
     @PostMapping("/{id}/leitura")
     @Operation(
             summary = "Marca um aviso como lido",
@@ -71,7 +89,7 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<AvisoDTO> registrarLeituraAviso(
+    ResponseEntity<AvisoDTO> salvarLeituraAviso(
             @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
             @PathVariable String id);
 
@@ -98,27 +116,10 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<AvisoDTO> registrarAdiamentoAviso(
+    ResponseEntity<AvisoDTO> salvarAdiamentoAviso(
             @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
             @PathVariable String id,
             @RequestBody @Valid AdiarAvisoDTO adiarAvisoDTO);
-
-    @DeleteMapping("/{id}/leitura")
-    @Operation(
-            summary = "Devolve um aviso aos novos",
-            description = "Apaga a leitura ou o adiamento do aviso e responde sem corpo. Sem marca nenhuma, não faz nada.")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Aviso devolvido aos novos com sucesso!"),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<Void> deletarLeituraAviso(
-            @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
-            @PathVariable String id);
 
     @PostMapping("/leitura")
     @Operation(
@@ -136,40 +137,7 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<List<AvisoDTO>> registrarLeituraAvisos();
-
-    @DeleteMapping("/leitura")
-    @Operation(
-            summary = "Devolve todos os avisos aos novos",
-            description = "Apaga todas as leituras e todos os adiamentos e responde sem corpo.")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Avisos devolvidos aos novos com sucesso!"),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<Void> deletarLeiturasAvisos();
-
-    @GetMapping("/preferencias")
-    @Operation(
-            summary = "Busca as preferências dos avisos",
-            description = """
-                    Retorna os tipos de aviso desligados, a antecedência dos avisos com data (3, 7, 15 ou 30 \
-                    dias), o percentual do limite do cartão que dispara o aviso (70, 80 ou 90) e os lembretes \
-                    de investimento e de meta (15, 30, 60 ou 90 dias).""")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Preferências dos avisos retornadas com sucesso!"),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos();
+    ResponseEntity<List<AvisoDTO>> salvarLeituraAvisos();
 
     @PutMapping("/preferencias")
     @Operation(
@@ -189,4 +157,36 @@ public interface AvisoDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     ResponseEntity<PreferenciasAvisosDTO> atualizarPreferenciasAvisos(@RequestBody @Valid PreferenciasAvisosDTO preferenciasAvisosDTO);
+
+    @DeleteMapping("/{id}/leitura")
+    @Operation(
+            summary = "Devolve um aviso aos novos",
+            description = "Apaga a leitura ou o adiamento do aviso e responde sem corpo. Sem marca nenhuma, não faz nada.")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Aviso devolvido aos novos com sucesso!"),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<Void> deletarLeituraAviso(
+            @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
+            @PathVariable String id);
+
+    @DeleteMapping("/leitura")
+    @Operation(
+            summary = "Devolve todos os avisos aos novos",
+            description = "Apaga todas as leituras e todos os adiamentos e responde sem corpo.")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Avisos devolvidos aos novos com sucesso!"),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<Void> deletarLeiturasAvisos();
 }

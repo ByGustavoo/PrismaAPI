@@ -40,12 +40,18 @@ src/main/java/br/com/prismaapi/
   exceptions/      uma RuntimeException por falha de negócio, dto/ e handler/GlobalExceptionHandler
   model/dto/       DTOs de entrada e saída, e projeções por recurso
   model/entity/    entidades JPA
-  model/mapper/    mappers MapStruct
+  model/mapper/    mappers MapStruct; texto/TextoMapper expõe o textoOuNulo como @Named("textoOuNulo"),
+                   e é por ele que campo de texto opcional em branco vira null. Entidade montada a partir
+                   de DTO ou de outra entidade (o lançamento do pagamento de parcela, da recorrente e da
+                   transferência do investimento, as movimentações do cadastro) sai de um método de mapper,
+                   não de uma sequência de setters no service
   repository/      repositórios Spring Data, Specifications e BuscaSemAcento (busca com unaccent)
-  service/         regras de negócio e cálculos (faturas, saldo, previsão, dashboard, relatórios, avisos)
+  service/         regras de negócio e cálculos (faturas, saldo, previsão, dashboard, relatórios, avisos);
+                   cada método faz uma coisa, e o público só encadeia passos com nome
   util/            ValorUtil (dinheiro, fracao, somar, zeroSeNulo), TextoUtil (textoOuNulo, normalizar,
-                   ORDEM_ALFABETICA e PT_BR) e PeriodoUtil (validar: início depois do fim responde 400):
-                   helper que mais de um service usa mora aqui, não copiado
+                   ORDEM_ALFABETICA e PT_BR), PeriodoUtil (validar: início depois do fim responde 400) e
+                   SaldoUtil (movimentar o saldo da conta e o do vale): helper que mais de um service usa
+                   mora aqui, não copiado
 src/main/resources/
   application.yaml config base + perfis dev, prod e test
   banner.txt       banner do start, com ${build.version} e ${build.data}

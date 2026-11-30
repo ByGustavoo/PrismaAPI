@@ -15,6 +15,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public final class LancamentoSpecification {
@@ -26,32 +27,9 @@ public final class LancamentoSpecification {
         return (root, query, builder) -> {
             var predicados = new ArrayList<Predicate>();
 
-            if (filtro.tipo() != null) {
-                predicados.add(builder.equal(root.get("tipo"), filtro.tipo()));
-            }
-
-            if (filtro.situacao() != null) {
-                predicados.add(builder.equal(root.get("situacao"), filtro.situacao()));
-            }
-
-            if (filtro.dataInicial() != null) {
-                predicados.add(builder.greaterThanOrEqualTo(root.<LocalDate>get("data"), filtro.dataInicial()));
-            }
-
-            if (filtro.dataFinal() != null) {
-                predicados.add(builder.lessThanOrEqualTo(root.<LocalDate>get("data"), filtro.dataFinal()));
-            }
-
-            if (filtro.idCategoria() != null) {
-                predicados.add(builder.equal(root.get("categoria").get("id"), filtro.idCategoria()));
-            }
-
-            if (filtro.idOrigem() != null) {
-                predicados.add(builder.or(
-                        builder.equal(root.get("conta").get("id"), filtro.idOrigem()),
-                        builder.equal(root.get("cartao").get("id"), filtro.idOrigem()),
-                        builder.equal(root.get("contaDestino").get("id"), filtro.idOrigem())));
-            }
+            filtrarPorTipoESituacao(root, builder, filtro, predicados);
+            filtrarPorPeriodo(root, builder, filtro, predicados);
+            filtrarPorCategoriaEOrigem(root, builder, filtro, predicados);
 
             if (BuscaSemAcento.informada(filtro.busca())) {
                 predicados.add(buscar(root, query, builder, BuscaSemAcento.padrao(filtro.busca())));
@@ -59,6 +37,39 @@ public final class LancamentoSpecification {
 
             return builder.and(predicados.toArray(Predicate[]::new));
         };
+    }
+
+    private static void filtrarPorTipoESituacao(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+        if (filtro.tipo() != null) {
+            predicados.add(builder.equal(root.get("tipo"), filtro.tipo()));
+        }
+
+        if (filtro.situacao() != null) {
+            predicados.add(builder.equal(root.get("situacao"), filtro.situacao()));
+        }
+    }
+
+    private static void filtrarPorPeriodo(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+        if (filtro.dataInicial() != null) {
+            predicados.add(builder.greaterThanOrEqualTo(root.<LocalDate>get("data"), filtro.dataInicial()));
+        }
+
+        if (filtro.dataFinal() != null) {
+            predicados.add(builder.lessThanOrEqualTo(root.<LocalDate>get("data"), filtro.dataFinal()));
+        }
+    }
+
+    private static void filtrarPorCategoriaEOrigem(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+        if (filtro.idCategoria() != null) {
+            predicados.add(builder.equal(root.get("categoria").get("id"), filtro.idCategoria()));
+        }
+
+        if (filtro.idOrigem() != null) {
+            predicados.add(builder.or(
+                    builder.equal(root.get("conta").get("id"), filtro.idOrigem()),
+                    builder.equal(root.get("cartao").get("id"), filtro.idOrigem()),
+                    builder.equal(root.get("contaDestino").get("id"), filtro.idOrigem())));
+        }
     }
 
     private static Predicate buscar(Root<Lancamento> root, CriteriaQuery<?> query, CriteriaBuilder builder, String padrao) {

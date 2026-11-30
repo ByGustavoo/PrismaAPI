@@ -82,38 +82,6 @@ public interface MetaDocs {
     })
     ResponseEntity<MetaDTO> salvarMeta(@RequestBody @Valid SalvarMetaDTO salvarMetaDTO);
 
-    @PutMapping("/{id}")
-    @Operation(
-            summary = "Atualiza uma meta",
-            description = """
-                    Substitui nome, links, situação e observações pelo corpo enviado e devolve a meta com \
-                    o histórico completo.
-
-                    A edição não mexe em preço: o histórico e a data de criação são preservados, e preço \
-                    novo é sempre um registro novo. Links e observações que não vierem são limpos.""")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Meta atualizada com sucesso!"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Corpo da requisição ou id inválido!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Meta não encontrada!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<MetaDTO> atualizarMeta(
-            @Parameter(description = "Id da meta")
-            @PathVariable UUID id,
-
-            @RequestBody @Valid AtualizarMetaDTO atualizarMetaDTO);
-
     @PostMapping("/{id}/precos")
     @Operation(
             summary = "Registra um preço da meta",
@@ -149,11 +117,43 @@ public interface MetaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<MetaDTO> registrarPreco(
+    ResponseEntity<MetaDTO> salvarPreco(
             @Parameter(description = "Id da meta")
             @PathVariable UUID id,
 
             @RequestBody @Valid SalvarMetaPrecoDTO salvarMetaPrecoDTO);
+
+    @PutMapping("/{id}")
+    @Operation(
+            summary = "Atualiza uma meta",
+            description = """
+                    Substitui nome, links, situação e observações pelo corpo enviado e devolve a meta com \
+                    o histórico completo.
+
+                    A edição não mexe em preço: o histórico e a data de criação são preservados, e preço \
+                    novo é sempre um registro novo. Links e observações que não vierem são limpos.""")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Meta atualizada com sucesso!"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Corpo da requisição ou id inválido!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Meta não encontrada!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<MetaDTO> atualizarMeta(
+            @Parameter(description = "Id da meta")
+            @PathVariable UUID id,
+
+            @RequestBody @Valid AtualizarMetaDTO atualizarMetaDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

@@ -48,10 +48,10 @@ class FaturaServiceTest extends AbstractTest {
     }
 
     @Test
-    void registrarPagamentoTest() {
+    void salvarPagamentoTest() {
         var idFatura = faturaEmAberto();
 
-        var fatura = Assertions.assertDoesNotThrow(() -> faturaService.registrarPagamento(idFatura));
+        var fatura = Assertions.assertDoesNotThrow(() -> faturaService.salvarPagamento(idFatura));
         Assertions.assertNotNull(fatura);
     }
 
@@ -59,7 +59,7 @@ class FaturaServiceTest extends AbstractTest {
     void deletarPagamentoTest() {
         var idFatura = faturaEmAberto();
 
-        faturaService.registrarPagamento(idFatura);
+        faturaService.salvarPagamento(idFatura);
 
         Assertions.assertDoesNotThrow(() -> faturaService.deletarPagamento(idFatura));
     }

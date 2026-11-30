@@ -27,13 +27,28 @@ public class AvisoController implements AvisoDocs {
     }
 
     @Override
-    public ResponseEntity<AvisoDTO> registrarLeituraAviso(String id) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.registrarLeitura(id));
+    public ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos() {
+        return ResponseEntity.ok(preferenciasAvisosService.buscar());
     }
 
     @Override
-    public ResponseEntity<AvisoDTO> registrarAdiamentoAviso(String id, AdiarAvisoDTO adiarAvisoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.registrarAdiamento(id, adiarAvisoDTO));
+    public ResponseEntity<AvisoDTO> salvarLeituraAviso(String id) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarLeitura(id));
+    }
+
+    @Override
+    public ResponseEntity<AvisoDTO> salvarAdiamentoAviso(String id, AdiarAvisoDTO adiarAvisoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarAdiamento(id, adiarAvisoDTO));
+    }
+
+    @Override
+    public ResponseEntity<List<AvisoDTO>> salvarLeituraAvisos() {
+        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarLeituras());
+    }
+
+    @Override
+    public ResponseEntity<PreferenciasAvisosDTO> atualizarPreferenciasAvisos(PreferenciasAvisosDTO preferenciasAvisosDTO) {
+        return ResponseEntity.ok(preferenciasAvisosService.atualizar(preferenciasAvisosDTO));
     }
 
     @Override
@@ -43,23 +58,8 @@ public class AvisoController implements AvisoDocs {
     }
 
     @Override
-    public ResponseEntity<List<AvisoDTO>> registrarLeituraAvisos() {
-        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.registrarLeituras());
-    }
-
-    @Override
     public ResponseEntity<Void> deletarLeiturasAvisos() {
         avisoService.deletarLeituras();
         return ResponseEntity.noContent().build();
-    }
-
-    @Override
-    public ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos() {
-        return ResponseEntity.ok(preferenciasAvisosService.buscar());
-    }
-
-    @Override
-    public ResponseEntity<PreferenciasAvisosDTO> atualizarPreferenciasAvisos(PreferenciasAvisosDTO preferenciasAvisosDTO) {
-        return ResponseEntity.ok(preferenciasAvisosService.atualizar(preferenciasAvisosDTO));
     }
 }

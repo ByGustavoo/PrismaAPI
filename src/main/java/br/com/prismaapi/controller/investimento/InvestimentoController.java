@@ -49,38 +49,38 @@ public class InvestimentoController implements InvestimentoDocs {
     }
 
     @Override
+    public ResponseEntity<InvestimentoDTO> salvarAporte(UUID id, SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarAporte(id, salvarAporteInvestimentoDTO));
+    }
+
+    @Override
+    public ResponseEntity<InvestimentoDTO> salvarResgate(UUID id, SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarResgate(id, salvarResgateInvestimentoDTO));
+    }
+
+    @Override
+    public ResponseEntity<InvestimentoDTO> salvarSaldo(UUID id, SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarSaldo(id, salvarSaldoInvestimentoDTO));
+    }
+
+    @Override
+    public ResponseEntity<InvestimentoDTO> salvarCompra(UUID id, SalvarCompraAcaoDTO salvarCompraAcaoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarCompra(id, salvarCompraAcaoDTO));
+    }
+
+    @Override
+    public ResponseEntity<InvestimentoDTO> salvarVenda(UUID id, SalvarVendaAcaoDTO salvarVendaAcaoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarVenda(id, salvarVendaAcaoDTO));
+    }
+
+    @Override
+    public ResponseEntity<InvestimentoDTO> salvarCotacao(UUID id, SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.salvarCotacao(id, salvarCotacaoAcaoDTO));
+    }
+
+    @Override
     public ResponseEntity<InvestimentoDTO> atualizarInvestimento(UUID id, AtualizarInvestimentoDTO atualizarInvestimentoDTO) {
         return ResponseEntity.ok(investimentoService.atualizar(id, atualizarInvestimentoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarAporte(UUID id, SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarAporte(id, salvarAporteInvestimentoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarResgate(UUID id, SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarResgate(id, salvarResgateInvestimentoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarSaldo(UUID id, SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarSaldo(id, salvarSaldoInvestimentoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarCompra(UUID id, SalvarCompraAcaoDTO salvarCompraAcaoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarCompra(id, salvarCompraAcaoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarVenda(UUID id, SalvarVendaAcaoDTO salvarVendaAcaoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarVenda(id, salvarVendaAcaoDTO));
-    }
-
-    @Override
-    public ResponseEntity<InvestimentoDTO> registrarCotacao(UUID id, SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(investimentoService.registrarCotacao(id, salvarCotacaoAcaoDTO));
     }
 
     @Override

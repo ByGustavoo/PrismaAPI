@@ -36,4 +36,9 @@ public record AvisoDTO(
         @JsonFormat(pattern = "yyyy-MM-dd")
         LocalDate adiadoAte
 
-) {}
+) {
+
+    public AvisoDTO comEstado(EstadoAviso estado, LocalDate adiadoAte) {
+        return new AvisoDTO(id, tipo, severidade, titulo, descricao, data, valor, rota, estado, adiadoAte);
+    }
+}

@@ -15,8 +15,8 @@ import br.com.prismaapi.model.mapper.cartao.CartaoMapper;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
-import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
+import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.util.TextoUtil;
 import lombok.RequiredArgsConstructor;
@@ -65,8 +65,10 @@ public class CartaoService {
     @LimparCachesDeCartao
     public CartaoDTO salvar(SalvarCartaoDTO salvarCartaoDTO) {
         log.info("Salvando o cartão... - Nome: {} - Tipo: {}", salvarCartaoDTO.nome(), salvarCartaoDTO.tipo());
-        var cartao = cartaoMapper.toEntity(salvarCartaoDTO);
-        preencher(cartao, salvarCartaoDTO);
+        validarCamposDoTipo(salvarCartaoDTO);
+
+        var cartao = cartaoMapper.toEntity(salvarCartaoDTO.semCamposDeOutroTipo());
+        cartao.setConta(contaDoTipo(salvarCartaoDTO));
 
         return toDTO(cartaoRepository.save(cartao));
     }
@@ -77,8 +79,9 @@ public class CartaoService {
         log.info("Atualizando o cartão... - ID: [{}]", id);
         var cartao = buscar(id);
 
-        cartaoMapper.updateEntity(salvarCartaoDTO, cartao);
-        preencher(cartao, salvarCartaoDTO);
+        validarCamposDoTipo(salvarCartaoDTO);
+        cartaoMapper.updateEntity(salvarCartaoDTO.semCamposDeOutroTipo(), cartao);
+        cartao.setConta(contaDoTipo(salvarCartaoDTO));
 
         return toDTO(cartao);
     }
@@ -117,28 +120,25 @@ public class CartaoService {
         return cartaoMapper.toDTO(cartao, limitesComprometidos.get(cartao.getId()));
     }
 
-    private void preencher(Cartao cartao, SalvarCartaoDTO salvarCartaoDTO) {
-        cartao.setNome(salvarCartaoDTO.nome());
-        cartao.setInstituicao(salvarCartaoDTO.instituicao());
-        cartao.setBandeira(TextoUtil.textoOuNulo(salvarCartaoDTO.bandeira()));
-        cartao.setUltimosDigitos(TextoUtil.textoOuNulo(salvarCartaoDTO.ultimosDigitos()));
-
-        cartao.setConta(null);
-        cartao.setSaldo(null);
-        cartao.setLimiteCredito(null);
-        cartao.setDiaFechamento(null);
-        cartao.setDiaVencimento(null);
-
+    private void validarCamposDoTipo(SalvarCartaoDTO salvarCartaoDTO) {
         switch (salvarCartaoDTO.tipo()) {
             case CREDITO -> {
-                cartao.setLimiteCredito(exigir(salvarCartaoDTO.limiteCredito(), "Informe o limite do cartão!"));
-                cartao.setDiaFechamento(exigir(salvarCartaoDTO.diaFechamento(), "Informe um dia de fechamento entre 1 e 31!"));
-                cartao.setDiaVencimento(exigir(salvarCartaoDTO.diaVencimento(), "Informe um dia de vencimento entre 1 e 31!"));
-                cartao.setConta(buscarContaDePagamento(salvarCartaoDTO.idConta()));
+                exigir(salvarCartaoDTO.limiteCredito(), "Informe o limite do cartão!");
+                exigir(salvarCartaoDTO.diaFechamento(), "Informe um dia de fechamento entre 1 e 31!");
+                exigir(salvarCartaoDTO.diaVencimento(), "Informe um dia de vencimento entre 1 e 31!");
             }
-            case DEBITO -> cartao.setConta(buscarContaVinculada(salvarCartaoDTO.idConta()));
-            case VALE_ALIMENTACAO, VALE_REFEICAO -> cartao.setSaldo(exigir(salvarCartaoDTO.saldo(), "Informe um saldo válido para o cartão!"));
+            case DEBITO -> {
+            }
+            case VALE_ALIMENTACAO, VALE_REFEICAO -> exigir(salvarCartaoDTO.saldo(), "Informe um saldo válido para o cartão!");
         }
+    }
+
+    private Conta contaDoTipo(SalvarCartaoDTO salvarCartaoDTO) {
+        return switch (salvarCartaoDTO.tipo()) {
+            case CREDITO -> buscarContaDePagamento(salvarCartaoDTO.idConta());
+            case DEBITO -> buscarContaVinculada(salvarCartaoDTO.idConta());
+            case VALE_ALIMENTACAO, VALE_REFEICAO -> null;
+        };
     }
 
     private Conta buscarContaVinculada(UUID idConta) {
@@ -160,12 +160,10 @@ public class CartaoService {
                 });
     }
 
-    private static <T> T exigir(T valor, String mensagem) {
+    private void exigir(Object valor, String mensagem) {
         if (valor == null) {
             log.warn(mensagem);
             throw new RequisicaoInvalidaException(mensagem);
         }
-
-        return valor;
     }
 }

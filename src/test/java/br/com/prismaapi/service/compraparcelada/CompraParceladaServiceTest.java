@@ -82,10 +82,10 @@ class CompraParceladaServiceTest extends AbstractTest {
     }
 
     @Test
-    void registrarPagamentoTest() {
+    void salvarPagamentoTest() {
         var idCompra = buscar(compraParceladaRepository, compra -> compra.getDescricao().equals("Curso de idiomas")).getId();
 
-        var pagamento = Assertions.assertDoesNotThrow(() -> compraParceladaService.registrarPagamento(idCompra, 4));
+        var pagamento = Assertions.assertDoesNotThrow(() -> compraParceladaService.salvarPagamento(idCompra, 4));
         Assertions.assertNotNull(pagamento);
     }
 

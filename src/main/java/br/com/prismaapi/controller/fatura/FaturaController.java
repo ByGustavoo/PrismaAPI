@@ -31,8 +31,8 @@ public class FaturaController implements FaturaDocs {
     }
 
     @Override
-    public ResponseEntity<FaturaCartaoDTO> registrarPagamentoFatura(String id) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(faturaService.registrarPagamento(id));
+    public ResponseEntity<FaturaCartaoDTO> salvarPagamentoFatura(String id) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(faturaService.salvarPagamento(id));
     }
 
     @Override

@@ -6,6 +6,7 @@ import br.com.prismaapi.exceptions.AvisoNaoEncontradoException;
 import br.com.prismaapi.model.dto.aviso.AdiarAvisoDTO;
 import br.com.prismaapi.model.dto.aviso.AvisoDTO;
 import br.com.prismaapi.model.entity.leituraaviso.LeituraAviso;
+import br.com.prismaapi.model.mapper.leituraaviso.LeituraAvisoMapper;
 import br.com.prismaapi.repository.leituraaviso.LeituraAvisoRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AvisoService {
 
+    private final LeituraAvisoMapper leituraAvisoMapper;
     private final LeituraAvisoRepository leituraAvisoRepository;
     private final DerivacaoAvisosService derivacaoAvisosService;
     private static final Set<TipoAviso> DATADOS_HOJE = Set.of(TipoAviso.LIMITE_CARTAO, TipoAviso.ORCAMENTO_NO_LIMITE);
@@ -41,7 +43,7 @@ public class AvisoService {
     }
 
     @Transactional
-    public AvisoDTO registrarLeitura(String id) {
+    public AvisoDTO salvarLeitura(String id) {
         log.info("Marcando o aviso como lido... - ID: {}", id);
         var aviso = encontrar(id);
         var leitura = gravar(aviso, null);
@@ -50,7 +52,7 @@ public class AvisoService {
     }
 
     @Transactional
-    public AvisoDTO registrarAdiamento(String id, AdiarAvisoDTO adiarAvisoDTO) {
+    public AvisoDTO salvarAdiamento(String id, AdiarAvisoDTO adiarAvisoDTO) {
         log.info("Adiando o aviso... - ID: {} - Dias: {}", id, adiarAvisoDTO.dias());
         var hoje = LocalDate.now();
         var aviso = encontrar(id);
@@ -66,17 +68,14 @@ public class AvisoService {
     }
 
     @Transactional
-    public List<AvisoDTO> registrarLeituras() {
+    public List<AvisoDTO> salvarLeituras() {
         log.info("Marcando todos os avisos novos como lidos...");
         var hoje = LocalDate.now();
         var avisos = derivacaoAvisosService.derivar(hoje);
         var leituras = leiturasPorChave();
 
         var resultado = avisos.stream()
-                .map(aviso -> {
-                    var atual = comEstado(aviso, leituras.get(aviso.id()), hoje);
-                    return atual.estado() == EstadoAviso.NOVO ? comEstado(aviso, gravar(aviso, leituras.get(aviso.id()), null), hoje) : atual;
-                })
+                .map(aviso -> lerSeNovo(aviso, leituras.get(aviso.id()), hoje))
                 .toList();
 
         limparLeiturasAntigas(avisos);
@@ -114,11 +113,14 @@ public class AvisoService {
     private LeituraAviso gravar(AvisoDTO aviso, LeituraAviso existente, LocalDate fimDoAdiamento) {
         var leitura = existente != null ? existente : new LeituraAviso();
 
-        leitura.setChave(aviso.id());
-        leitura.setAssinatura(assinatura(aviso));
-        leitura.setDataFimAdiamento(fimDoAdiamento);
+        leituraAvisoMapper.updateEntity(aviso.id(), assinatura(aviso), fimDoAdiamento, leitura);
 
         return leituraAvisoRepository.save(leitura);
+    }
+
+    private AvisoDTO lerSeNovo(AvisoDTO aviso, LeituraAviso leitura, LocalDate hoje) {
+        var atual = comEstado(aviso, leitura, hoje);
+        return atual.estado() == EstadoAviso.NOVO ? comEstado(aviso, gravar(aviso, leitura, null), hoje) : atual;
     }
 
     private void limparLeiturasAntigas(List<AvisoDTO> avisos) {
@@ -130,31 +132,17 @@ public class AvisoService {
         leituraAvisoRepository.deletarForaDe(avisos.stream().map(AvisoDTO::id).toList());
     }
 
-    private static AvisoDTO comEstado(AvisoDTO aviso, LeituraAviso leitura, LocalDate hoje) {
+    private AvisoDTO comEstado(AvisoDTO aviso, LeituraAviso leitura, LocalDate hoje) {
         if (leitura == null || !leitura.getAssinatura().equals(assinatura(aviso))) return aviso;
 
         var fimDoAdiamento = leitura.getDataFimAdiamento();
 
-        if (fimDoAdiamento == null) return comEstado(aviso, EstadoAviso.LIDO, null);
+        if (fimDoAdiamento == null) return aviso.comEstado(EstadoAviso.LIDO, null);
 
-        return fimDoAdiamento.isAfter(hoje) ? comEstado(aviso, EstadoAviso.ADIADO, fimDoAdiamento) : aviso;
+        return fimDoAdiamento.isAfter(hoje) ? aviso.comEstado(EstadoAviso.ADIADO, fimDoAdiamento) : aviso;
     }
 
-    private static AvisoDTO comEstado(AvisoDTO aviso, EstadoAviso estado, LocalDate adiadoAte) {
-        return new AvisoDTO(
-                aviso.id(),
-                aviso.tipo(),
-                aviso.severidade(),
-                aviso.titulo(),
-                aviso.descricao(),
-                aviso.data(),
-                aviso.valor(),
-                aviso.rota(),
-                estado,
-                adiadoAte);
-    }
-
-    private static String assinatura(AvisoDTO aviso) {
+    private String assinatura(AvisoDTO aviso) {
         var data = DATADOS_HOJE.contains(aviso.tipo()) ? "" : aviso.data().toString();
         var valor = aviso.valor() != null ? aviso.valor().stripTrailingZeros().toPlainString() : "";
 

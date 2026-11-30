@@ -2,6 +2,7 @@ package br.com.prismaapi.service.tela;
 
 import br.com.prismaapi.model.dto.tela.TelasOcultasDTO;
 import br.com.prismaapi.model.entity.telaoculta.TelaOculta;
+import br.com.prismaapi.model.mapper.telaoculta.TelaOcultaMapper;
 import br.com.prismaapi.repository.telaoculta.TelaOcultaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TelaService {
 
+    private final TelaOcultaMapper telaOcultaMapper;
     private final TelaOcultaRepository telaOcultaRepository;
 
     @Cacheable("telas-ocultas")
@@ -42,11 +44,7 @@ public class TelaService {
 
         telaOcultaRepository.deleteAllInBatch();
         telaOcultaRepository.saveAll(telas.stream()
-                .map(tela -> {
-                    var telaOculta = new TelaOculta();
-                    telaOculta.setTela(tela);
-                    return telaOculta;
-                })
+                .map(telaOcultaMapper::toEntity)
                 .toList());
 
         return new TelasOcultasDTO(telas);
