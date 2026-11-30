@@ -41,13 +41,23 @@ public class CategoriaService {
     }
 
     public Categoria buscarDoTipo(UUID idCategoria, TipoCategoria tipo) {
-        var categoria = Optional.ofNullable(idCategoria)
+        var categoria = buscar(idCategoria);
+
+        validarTipo(categoria, tipo);
+
+        return categoria;
+    }
+
+    private Categoria buscar(UUID idCategoria) {
+        return Optional.ofNullable(idCategoria)
                 .flatMap(categoriaRepository::findById)
                 .orElseThrow(() -> {
                     log.error("A categoria informada não existe!");
                     return new CategoriaInexistenteException("A categoria informada não existe!");
                 });
+    }
 
+    private void validarTipo(Categoria categoria, TipoCategoria tipo) {
         if (tipo == TipoCategoria.DESPESA && categoria.getTipo() != TipoCategoria.DESPESA) {
             log.error("Escolha uma categoria de despesa!");
             throw new CategoriaDeReceitaException("Escolha uma categoria de despesa!");
@@ -57,7 +67,5 @@ public class CategoriaService {
             log.error("Escolha uma categoria de receita!");
             throw new CategoriaDeDespesaException("Escolha uma categoria de receita!");
         }
-
-        return categoria;
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Slf4j
@@ -46,10 +47,14 @@ public class PreferenciasAvisosService {
         return preferenciasAvisosRepository.buscarComTiposDesligados()
                 .stream()
                 .findFirst()
-                .orElseGet(PreferenciasAvisosService::padrao);
+                .orElseGet(this::padrao);
     }
 
-    private static void validar(PreferenciasAvisosDTO preferenciasAvisosDTO) {
+    private PreferenciasAvisos padrao() {
+        return preferenciasAvisosMapper.toEntity(new PreferenciasAvisosDTO(List.of(), 15, 70, 30, 30));
+    }
+
+    private void validar(PreferenciasAvisosDTO preferenciasAvisosDTO) {
         if (!Set.of(3, 7, 15, 30).contains(preferenciasAvisosDTO.diasAntecedencia())) {
             log.warn("Escolha uma antecedência de 3, 7, 15 ou 30 dias!");
             throw new RequisicaoInvalidaException("Escolha uma antecedência de 3, 7, 15 ou 30 dias!");
@@ -64,16 +69,5 @@ public class PreferenciasAvisosService {
             log.warn("Escolha um lembrete de 15, 30, 60 ou 90 dias!");
             throw new RequisicaoInvalidaException("Escolha um lembrete de 15, 30, 60 ou 90 dias!");
         }
-    }
-
-    private static PreferenciasAvisos padrao() {
-        var preferencias = new PreferenciasAvisos();
-
-        preferencias.setDiasAntecedencia((short) 15);
-        preferencias.setPercentualLimiteCartao((short) 70);
-        preferencias.setDiasLembreteInvestimento((short) 30);
-        preferencias.setDiasLembreteMeta((short) 30);
-
-        return preferencias;
     }
 }

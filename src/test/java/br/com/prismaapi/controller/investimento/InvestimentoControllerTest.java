@@ -17,12 +17,12 @@ import java.time.LocalDate;
 class InvestimentoControllerTest extends AbstractControllerTest {
 
     private String salvarAcaoRequest;
-    private String registrarSaldoRequest;
-    private String registrarVendaRequest;
-    private String registrarCompraRequest;
-    private String registrarAporteRequest;
-    private String registrarCotacaoRequest;
-    private String registrarResgateRequest;
+    private String salvarSaldoRequest;
+    private String salvarVendaRequest;
+    private String salvarCompraRequest;
+    private String salvarAporteRequest;
+    private String salvarCotacaoRequest;
+    private String salvarResgateRequest;
     private String salvarInvestimentoRequest;
     private String atualizarInvestimentoRequest;
 
@@ -42,32 +42,32 @@ class InvestimentoControllerTest extends AbstractControllerTest {
             atualizarInvestimentoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/atualizarInvestimentoRequest.json")));
         }
 
-        if (registrarAporteRequest == null) {
-            registrarAporteRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarAporteRequest.json")));
+        if (salvarAporteRequest == null) {
+            salvarAporteRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarAporteRequest.json")));
         }
 
-        if (registrarResgateRequest == null) {
-            registrarResgateRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarResgateRequest.json")));
+        if (salvarResgateRequest == null) {
+            salvarResgateRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarResgateRequest.json")));
         }
 
-        if (registrarSaldoRequest == null) {
-            registrarSaldoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarSaldoRequest.json")));
+        if (salvarSaldoRequest == null) {
+            salvarSaldoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarSaldoRequest.json")));
         }
 
         if (salvarAcaoRequest == null) {
             salvarAcaoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarAcaoRequest.json")));
         }
 
-        if (registrarCompraRequest == null) {
-            registrarCompraRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarCompraRequest.json")));
+        if (salvarCompraRequest == null) {
+            salvarCompraRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarCompraRequest.json")));
         }
 
-        if (registrarVendaRequest == null) {
-            registrarVendaRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarVendaRequest.json")));
+        if (salvarVendaRequest == null) {
+            salvarVendaRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarVendaRequest.json")));
         }
 
-        if (registrarCotacaoRequest == null) {
-            registrarCotacaoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/registrarCotacaoRequest.json")));
+        if (salvarCotacaoRequest == null) {
+            salvarCotacaoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/investimento/salvarCotacaoRequest.json")));
         }
     }
 
@@ -101,48 +101,48 @@ class InvestimentoControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    void registrarAporteTest() throws Exception {
+    void salvarAporteTest() throws Exception {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/aportes", registrarAporteRequest.formatted(LocalDate.now()));
+        testPost("/v1/investimentos/" + idInvestimento + "/aportes", salvarAporteRequest.formatted(LocalDate.now()));
     }
 
     @Test
-    void registrarResgateTest() throws Exception {
+    void salvarResgateTest() throws Exception {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/resgates", registrarResgateRequest.formatted(LocalDate.now(), idConta));
+        testPost("/v1/investimentos/" + idInvestimento + "/resgates", salvarResgateRequest.formatted(LocalDate.now(), idConta));
     }
 
     @Test
-    void registrarSaldoTest() throws Exception {
+    void salvarSaldoTest() throws Exception {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/saldos", registrarSaldoRequest.formatted(LocalDate.now()));
+        testPost("/v1/investimentos/" + idInvestimento + "/saldos", salvarSaldoRequest.formatted(LocalDate.now()));
     }
 
     @Test
-    void registrarCompraTest() throws Exception {
+    void salvarCompraTest() throws Exception {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/compras", registrarCompraRequest.formatted(LocalDate.now(), idConta));
+        testPost("/v1/investimentos/" + idInvestimento + "/compras", salvarCompraRequest.formatted(LocalDate.now(), idConta));
     }
 
     @Test
-    void registrarVendaTest() throws Exception {
+    void salvarVendaTest() throws Exception {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/vendas", registrarVendaRequest.formatted(LocalDate.now(), idConta));
+        testPost("/v1/investimentos/" + idInvestimento + "/vendas", salvarVendaRequest.formatted(LocalDate.now(), idConta));
     }
 
     @Test
-    void registrarCotacaoTest() throws Exception {
+    void salvarCotacaoTest() throws Exception {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        testPost("/v1/investimentos/" + idInvestimento + "/cotacoes", registrarCotacaoRequest.formatted(LocalDate.now()));
+        testPost("/v1/investimentos/" + idInvestimento + "/cotacoes", salvarCotacaoRequest.formatted(LocalDate.now()));
     }
 
     @Test

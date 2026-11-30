@@ -43,7 +43,7 @@ public enum Frequencia {
         };
     }
 
-    private static LocalDate noDia(YearMonth mes, int dia) {
+    private LocalDate noDia(YearMonth mes, int dia) {
         return mes.atDay(Math.min(dia, mes.lengthOfMonth()));
     }
 }

@@ -126,7 +126,7 @@ public interface FaturaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<FaturaCartaoDTO> registrarPagamentoFatura(
+    ResponseEntity<FaturaCartaoDTO> salvarPagamentoFatura(
             @Parameter(description = "Id da fatura: o id do cartão seguido do mês, como em 3f1c...-2026-09")
             @PathVariable String id);
 

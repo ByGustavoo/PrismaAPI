@@ -69,7 +69,7 @@ class CompraParceladaControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    void registrarPagamentoParcelaTest() throws Exception {
+    void salvarPagamentoParcelaTest() throws Exception {
         var idCompra = buscar(compraParceladaRepository, compra -> compra.getDescricao().equals("Curso de idiomas")).getId();
 
         testPost("/v1/compras-parceladas/" + idCompra + "/parcelas/4/pagamento", "");

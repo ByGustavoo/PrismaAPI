@@ -5,4 +5,5 @@ public enum TipoConta {
     OUTRA,
     SALARIO,
     CORRENTE
+
 }

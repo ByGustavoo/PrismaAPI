@@ -20,20 +20,20 @@ class AvisoServiceTest extends AbstractTest {
     }
 
     @Test
-    void registrarLeituraTest() {
+    void salvarLeituraTest() {
         var idAviso = avisoService.listar().getFirst().id();
 
-        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.registrarLeitura(idAviso));
+        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.salvarLeitura(idAviso));
         Assertions.assertNotNull(aviso);
     }
 
     @Test
-    void registrarAdiamentoTest() {
+    void salvarAdiamentoTest() {
         var idAviso = avisoService.listar().getFirst().id();
         var adiarAvisoDTO = new AdiarAvisoDTO(
                 3);
 
-        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.registrarAdiamento(idAviso, adiarAvisoDTO));
+        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.salvarAdiamento(idAviso, adiarAvisoDTO));
         Assertions.assertNotNull(aviso);
     }
 
@@ -41,14 +41,14 @@ class AvisoServiceTest extends AbstractTest {
     void deletarLeituraTest() {
         var idAviso = avisoService.listar().getFirst().id();
 
-        avisoService.registrarLeitura(idAviso);
+        avisoService.salvarLeitura(idAviso);
 
         Assertions.assertDoesNotThrow(() -> avisoService.deletarLeitura(idAviso));
     }
 
     @Test
-    void registrarLeiturasTest() {
-        var avisos = Assertions.assertDoesNotThrow(() -> avisoService.registrarLeituras());
+    void salvarLeiturasTest() {
+        var avisos = Assertions.assertDoesNotThrow(() -> avisoService.salvarLeituras());
         Assertions.assertNotNull(avisos);
     }
 

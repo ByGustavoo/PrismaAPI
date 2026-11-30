@@ -21,8 +21,8 @@ import br.com.prismaapi.model.mapper.metapreco.MetaPrecoMapper;
 import br.com.prismaapi.repository.meta.MetaRepository;
 import br.com.prismaapi.repository.meta.MetaSpecification;
 import br.com.prismaapi.repository.metapreco.MetaPrecoRepository;
-import br.com.prismaapi.util.ValorUtil;
 import br.com.prismaapi.util.TextoUtil;
+import br.com.prismaapi.util.ValorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -35,7 +35,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -57,47 +59,17 @@ public class MetaService {
         log.info("Listando as metas... - Situação: {} - Busca: {}", situacao, busca);
         var metas = metaRepository.findAll(MetaSpecification.filtrar(situacao, busca));
 
-        if (metas.isEmpty()) {
-            var zero = ValorUtil.somarEmReais(Stream.empty());
-            return new ResumoMetasDTO(List.of(), 0, 0, zero, zero, zero, zero);
-        }
+        if (metas.isEmpty()) return resumoVazio();
 
-        var historicos = metaPrecoRepository.findByMetaIdInOrderByDataAscDataCriacaoAsc(metas.stream().map(Meta::getId).toList())
-                .stream()
-                .collect(Collectors.groupingBy(preco -> preco.getMeta().getId()));
-
-        var itens = metas.stream()
-                .map(meta -> acompanhar(meta, historicos.get(meta.getId())))
-                .sorted(Comparator.comparing((AcompanhamentoMetaDTO item) -> item.analise().ultimaAtualizacao(), Comparator.reverseOrder())
-                        .thenComparing(item -> item.meta().nome(), TextoUtil.ORDEM_ALFABETICA))
-                .toList();
-
-        var acompanhando = itens.stream()
-                .filter(item -> item.meta().situacao() == SituacaoMeta.ACOMPANHANDO)
-                .toList();
-
-        var totalAtual = ValorUtil.somarEmReais(acompanhando.stream().map(item -> item.analise().precoAtual()));
-        var totalInicial = ValorUtil.somarEmReais(acompanhando.stream().map(item -> item.analise().precoInicial()));
-
-        return new ResumoMetasDTO(
-                itens,
-                acompanhando.size(),
-                (int) itens.stream().filter(item -> item.meta().situacao() == SituacaoMeta.COMPRADA).count(),
-                totalAtual,
-                totalInicial,
-                totalAtual.subtract(totalInicial),
-                ValorUtil.somarEmReais(acompanhando.stream().map(item -> item.analise().economia())));
+        return resumir(acompanhar(metas, historicosPorMeta(metas)));
     }
 
     @Transactional
     @LimparCachesDeMeta
     public MetaDTO salvar(SalvarMetaDTO salvarMetaDTO) {
         log.info("Salvando a meta... - Nome: {}", salvarMetaDTO.nome());
-        var meta = metaMapper.toEntity(salvarMetaDTO);
-        preencher(meta, salvarMetaDTO.nome(), salvarMetaDTO.url(), salvarMetaDTO.urlImagem(), salvarMetaDTO.observacoes());
-        metaRepository.save(meta);
-
-        var primeiroPreco = novoPreco(meta, new SalvarMetaPrecoDTO(salvarMetaDTO.preco(), salvarMetaDTO.data(), null));
+        var meta = metaRepository.save(metaMapper.toEntity(salvarMetaDTO));
+        var primeiroPreco = metaPrecoMapper.toEntity(new SalvarMetaPrecoDTO(salvarMetaDTO.preco(), salvarMetaDTO.data(), null), meta);
 
         return toDTO(meta, List.of(metaPrecoRepository.save(primeiroPreco)));
     }
@@ -109,29 +81,20 @@ public class MetaService {
         var meta = buscar(id);
 
         metaMapper.updateEntity(atualizarMetaDTO, meta);
-        preencher(meta, atualizarMetaDTO.nome(), atualizarMetaDTO.url(), atualizarMetaDTO.urlImagem(), atualizarMetaDTO.observacoes());
 
         return toDTO(meta, metaPrecoRepository.findByMetaIdOrderByDataAscDataCriacaoAsc(id));
     }
 
     @Transactional
     @LimparCachesDeMeta
-    public MetaDTO registrarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        log.info("Registrando o preço da meta... - ID: [{}] - Data: {}", id, salvarMetaPrecoDTO.data());
+    public MetaDTO salvarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
+        log.info("Salvando o preço da meta... - ID: [{}] - Data: {}", id, salvarMetaPrecoDTO.data());
         var meta = buscar(id);
         var historico = new ArrayList<>(metaPrecoRepository.findByMetaIdOrderByDataAscDataCriacaoAsc(id));
 
-        if (salvarMetaPrecoDTO.data().isBefore(historico.getFirst().getData())) {
-            log.error("A data do registro não pode ser anterior ao primeiro preço!");
-            throw new DataAnteriorAoPrimeiroPrecoException("A data do registro não pode ser anterior ao primeiro preço!");
-        }
+        validarNovoPreco(historico, salvarMetaPrecoDTO);
 
-        if (historico.stream().anyMatch(preco -> preco.getData().equals(salvarMetaPrecoDTO.data()) && preco.getPreco().compareTo(salvarMetaPrecoDTO.preco()) == 0)) {
-            log.error("Já existe um registro com esse preço nesta data!");
-            throw new PrecoDuplicadoException("Já existe um registro com esse preço nesta data!");
-        }
-
-        historico.add(metaPrecoRepository.save(novoPreco(meta, salvarMetaPrecoDTO)));
+        historico.add(metaPrecoRepository.save(metaPrecoMapper.toEntity(salvarMetaPrecoDTO, meta)));
         historico.sort(Comparator.comparing(MetaPreco::getData));
 
         return toDTO(meta, historico);
@@ -152,33 +115,78 @@ public class MetaService {
                 });
     }
 
-    private MetaPreco novoPreco(Meta meta, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        var preco = metaPrecoMapper.toEntity(salvarMetaPrecoDTO);
-
-        preco.setMeta(meta);
-        preco.setObservacao(TextoUtil.textoOuNulo(salvarMetaPrecoDTO.observacao()));
-
-        return preco;
+    private Map<UUID, List<MetaPreco>> historicosPorMeta(List<Meta> metas) {
+        return metaPrecoRepository.findByMetaIdInOrderByDataAscDataCriacaoAsc(metas.stream().map(Meta::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(preco -> preco.getMeta().getId()));
     }
 
-    private MetaDTO toDTO(Meta meta, List<MetaPreco> historico) {
-        return metaMapper.toDTO(meta, historico.getFirst().getData(), historico);
+    private List<AcompanhamentoMetaDTO> acompanhar(List<Meta> metas, Map<UUID, List<MetaPreco>> historicos) {
+        return metas.stream()
+                .map(meta -> acompanhar(meta, historicos.get(meta.getId())))
+                .sorted(Comparator.comparing((AcompanhamentoMetaDTO item) -> item.analise().ultimaAtualizacao(), Comparator.reverseOrder())
+                        .thenComparing(item -> item.meta().nome(), TextoUtil.ORDEM_ALFABETICA))
+                .toList();
     }
 
     private AcompanhamentoMetaDTO acompanhar(Meta meta, List<MetaPreco> historico) {
         return new AcompanhamentoMetaDTO(toDTO(meta, historico), analisar(historico));
     }
 
-    private static AnaliseMetaDTO analisar(List<MetaPreco> historico) {
+    private MetaDTO toDTO(Meta meta, List<MetaPreco> historico) {
+        return metaMapper.toDTO(meta, historico.getFirst().getData(), historico);
+    }
+
+    private ResumoMetasDTO resumoVazio() {
+        var zero = ValorUtil.somarEmReais(Stream.empty());
+        return new ResumoMetasDTO(List.of(), 0, 0, zero, zero, zero, zero);
+    }
+
+    private ResumoMetasDTO resumir(List<AcompanhamentoMetaDTO> itens) {
+        var acompanhando = naSituacao(itens, SituacaoMeta.ACOMPANHANDO);
+        var totalAtual = somar(acompanhando, AnaliseMetaDTO::precoAtual);
+        var totalInicial = somar(acompanhando, AnaliseMetaDTO::precoInicial);
+
+        return new ResumoMetasDTO(
+                itens,
+                acompanhando.size(),
+                naSituacao(itens, SituacaoMeta.COMPRADA).size(),
+                totalAtual,
+                totalInicial,
+                totalAtual.subtract(totalInicial),
+                somar(acompanhando, AnaliseMetaDTO::economia));
+    }
+
+    private List<AcompanhamentoMetaDTO> naSituacao(List<AcompanhamentoMetaDTO> itens, SituacaoMeta situacao) {
+        return itens.stream()
+                .filter(item -> item.meta().situacao() == situacao)
+                .toList();
+    }
+
+    private BigDecimal somar(List<AcompanhamentoMetaDTO> itens, Function<AnaliseMetaDTO, BigDecimal> valor) {
+        return ValorUtil.somarEmReais(itens.stream().map(item -> valor.apply(item.analise())));
+    }
+
+    private void validarNovoPreco(List<MetaPreco> historico, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
+        if (salvarMetaPrecoDTO.data().isBefore(historico.getFirst().getData())) {
+            log.error("A data do registro não pode ser anterior ao primeiro preço!");
+            throw new DataAnteriorAoPrimeiroPrecoException("A data do registro não pode ser anterior ao primeiro preço!");
+        }
+
+        if (historico.stream().anyMatch(preco -> preco.getData().equals(salvarMetaPrecoDTO.data()) && preco.getPreco().compareTo(salvarMetaPrecoDTO.preco()) == 0)) {
+            log.error("Já existe um registro com esse preço nesta data!");
+            throw new PrecoDuplicadoException("Já existe um registro com esse preço nesta data!");
+        }
+    }
+
+    private AnaliseMetaDTO analisar(List<MetaPreco> historico) {
         var precos = historico.stream().map(MetaPreco::getPreco).toList();
 
         var precoInicial = historico.getFirst().getPreco();
         var precoAtual = historico.getLast().getPreco();
         var menorPreco = Collections.min(precos);
         var maiorPreco = Collections.max(precos);
-        var precoMedio = precos.stream()
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(precos.size()), 2, RoundingMode.HALF_UP);
+        var precoMedio = media(precos);
         var variacao = precoAtual.subtract(precoInicial);
 
         return new AnaliseMetaDTO(
@@ -196,7 +204,13 @@ public class MetaService {
                 leitura(precoAtual, menorPreco, maiorPreco, precoMedio, historico.size()));
     }
 
-    private static Tendencia tendencia(BigDecimal variacao, BigDecimal precoInicial) {
+    private BigDecimal media(List<BigDecimal> precos) {
+        return precos.stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(precos.size()), 2, RoundingMode.HALF_UP);
+    }
+
+    private Tendencia tendencia(BigDecimal variacao, BigDecimal precoInicial) {
         var proporcao = variacao.abs().divide(precoInicial, 10, RoundingMode.HALF_UP);
 
         if (proporcao.compareTo(FAIXA_DA_ESTABILIDADE) <= 0) {
@@ -206,7 +220,7 @@ public class MetaService {
         return variacao.signum() > 0 ? Tendencia.ALTA : Tendencia.BAIXA;
     }
 
-    private static LeituraMeta leitura(BigDecimal precoAtual, BigDecimal menorPreco, BigDecimal maiorPreco, BigDecimal precoMedio, int quantidadeRegistros) {
+    private LeituraMeta leitura(BigDecimal precoAtual, BigDecimal menorPreco, BigDecimal maiorPreco, BigDecimal precoMedio, int quantidadeRegistros) {
         if (quantidadeRegistros < 2) {
             return LeituraMeta.PRIMEIRO;
         }
@@ -219,6 +233,10 @@ public class MetaService {
 
         var posicao = precoAtual.subtract(menorPreco).divide(faixa, 10, RoundingMode.HALF_UP);
 
+        return leituraNaFaixa(posicao, precoAtual, precoMedio);
+    }
+
+    private LeituraMeta leituraNaFaixa(BigDecimal posicao, BigDecimal precoAtual, BigDecimal precoMedio) {
         if (posicao.compareTo(FOLGA_DOS_EXTREMOS) <= 0) {
             return LeituraMeta.MENOR;
         }
@@ -228,12 +246,5 @@ public class MetaService {
         }
 
         return precoAtual.compareTo(precoMedio) < 0 ? LeituraMeta.ABAIXO_DA_MEDIA : LeituraMeta.ACIMA_DA_MEDIA;
-    }
-
-    private static void preencher(Meta meta, String nome, String url, String urlImagem, String observacoes) {
-        meta.setNome(nome);
-        meta.setUrl(TextoUtil.textoOuNulo(url));
-        meta.setUrlImagem(TextoUtil.textoOuNulo(urlImagem));
-        meta.setObservacoes(TextoUtil.textoOuNulo(observacoes));
     }
 }

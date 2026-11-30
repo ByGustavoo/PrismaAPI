@@ -35,6 +35,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -60,16 +61,8 @@ public class OrcamentoService {
         var diasDecorridos = diasDecorridos(referencia, hoje);
 
         var gastos = lancamentoRepository.agruparPorCategoria(TipoLancamento.DESPESA, referencia.atDay(1), referencia.atEndOfMonth());
-        var gastoPorCategoria = gastos.stream()
-                .collect(Collectors.toMap(gasto -> gasto.categoria().getId(), GastoCategoriaProjecao::valor));
-
         var orcamentos = orcamentoRepository.buscarComCategoria();
-
-        var itens = orcamentos.stream()
-                .map(orcamento -> consumo(orcamento, gastoPorCategoria.getOrDefault(orcamento.getCategoria().getId(), BigDecimal.ZERO), diasDecorridos, diasNoMes))
-                .sorted(Comparator.comparing(ConsumoOrcamentoDTO::consumo, Comparator.reverseOrder())
-                        .thenComparing(item -> item.orcamento().categoria().nome(), TextoUtil.ORDEM_ALFABETICA))
-                .toList();
+        var itens = consumos(orcamentos, gastoPorCategoria(gastos), diasDecorridos, diasNoMes);
 
         var planejado = ValorUtil.somarEmReais(orcamentos.stream().map(Orcamento::getLimiteMensal));
         var gasto = ValorUtil.somarEmReais(itens.stream().map(ConsumoOrcamentoDTO::gasto));
@@ -91,10 +84,9 @@ public class OrcamentoService {
     @LimparCachesDeOrcamento
     public OrcamentoDTO salvar(SalvarOrcamentoDTO salvarOrcamentoDTO) {
         log.info("Salvando o orçamento... - ID da Categoria: [{}]", salvarOrcamentoDTO.idCategoria());
-        var orcamento = orcamentoMapper.toEntity(salvarOrcamentoDTO);
-        preencher(orcamento, salvarOrcamentoDTO);
+        var categoria = categoriaDoOrcamento(salvarOrcamentoDTO.idCategoria(), null);
 
-        return orcamentoMapper.toDTO(orcamentoRepository.save(orcamento));
+        return orcamentoMapper.toDTO(orcamentoRepository.save(orcamentoMapper.toEntity(salvarOrcamentoDTO, categoria)));
     }
 
     @Transactional
@@ -102,9 +94,9 @@ public class OrcamentoService {
     public OrcamentoDTO atualizar(UUID id, SalvarOrcamentoDTO salvarOrcamentoDTO) {
         log.info("Atualizando o orçamento... - ID: [{}]", id);
         var orcamento = buscar(id);
+        var categoria = categoriaDoOrcamento(salvarOrcamentoDTO.idCategoria(), id);
 
-        orcamentoMapper.updateEntity(salvarOrcamentoDTO, orcamento);
-        preencher(orcamento, salvarOrcamentoDTO);
+        orcamentoMapper.updateEntity(salvarOrcamentoDTO, categoria, orcamento);
 
         return orcamentoMapper.toDTO(orcamento);
     }
@@ -124,12 +116,12 @@ public class OrcamentoService {
                 });
     }
 
-    private void preencher(Orcamento orcamento, SalvarOrcamentoDTO salvarOrcamentoDTO) {
-        var categoria = buscarCategoriaDeDespesa(salvarOrcamentoDTO.idCategoria());
+    private Categoria categoriaDoOrcamento(UUID idCategoria, UUID idOrcamento) {
+        var categoria = buscarCategoriaDeDespesa(idCategoria);
 
-        validarDuplicidade(categoria, orcamento.getId());
+        validarDuplicidade(categoria, idOrcamento);
 
-        orcamento.setCategoria(categoria);
+        return categoria;
     }
 
     private Categoria buscarCategoriaDeDespesa(UUID idCategoria) {
@@ -156,6 +148,14 @@ public class OrcamentoService {
             log.error("Já existe um orçamento para {}. Edite o limite existente em vez de criar outro!", categoria.getNome());
             throw new OrcamentoDuplicadoException("Já existe um orçamento para %s. Edite o limite existente em vez de criar outro!".formatted(categoria.getNome()));
         }
+    }
+
+    private List<ConsumoOrcamentoDTO> consumos(List<Orcamento> orcamentos, Map<UUID, BigDecimal> gastoPorCategoria, int diasDecorridos, int diasNoMes) {
+        return orcamentos.stream()
+                .map(orcamento -> consumo(orcamento, gastoPorCategoria.getOrDefault(orcamento.getCategoria().getId(), BigDecimal.ZERO), diasDecorridos, diasNoMes))
+                .sorted(Comparator.comparing(ConsumoOrcamentoDTO::consumo, Comparator.reverseOrder())
+                        .thenComparing(item -> item.orcamento().categoria().nome(), TextoUtil.ORDEM_ALFABETICA))
+                .toList();
     }
 
     private ConsumoOrcamentoDTO consumo(Orcamento orcamento, BigDecimal gastoNoMes, int diasDecorridos, int diasNoMes) {
@@ -187,14 +187,23 @@ public class OrcamentoService {
         var totalDoMes = ValorUtil.somarEmReais(gastos.stream().map(GastoCategoriaProjecao::valor));
 
         return semLimite.stream()
-                .map(gasto -> new GastoCategoriaDTO(
-                        categoriaMapper.toDTO(gasto.categoria()),
-                        ValorUtil.dinheiro(gasto.valor()),
-                        ValorUtil.fracao(gasto.valor(), totalDoMes)))
+                .map(gasto -> gastoDaCategoria(gasto, totalDoMes))
                 .toList();
     }
 
-    private static int diasDecorridos(YearMonth mes, LocalDate hoje) {
+    private GastoCategoriaDTO gastoDaCategoria(GastoCategoriaProjecao gasto, BigDecimal totalDoMes) {
+        return new GastoCategoriaDTO(
+                categoriaMapper.toDTO(gasto.categoria()),
+                ValorUtil.dinheiro(gasto.valor()),
+                ValorUtil.fracao(gasto.valor(), totalDoMes));
+    }
+
+    private Map<UUID, BigDecimal> gastoPorCategoria(List<GastoCategoriaProjecao> gastos) {
+        return gastos.stream()
+                .collect(Collectors.toMap(gasto -> gasto.categoria().getId(), GastoCategoriaProjecao::valor));
+    }
+
+    private int diasDecorridos(YearMonth mes, LocalDate hoje) {
         var mesAtual = YearMonth.from(hoje);
 
         if (mes.isBefore(mesAtual)) {
@@ -204,7 +213,7 @@ public class OrcamentoService {
         return mes.equals(mesAtual) ? hoje.getDayOfMonth() : 0;
     }
 
-    private static BigDecimal projecao(BigDecimal gasto, int diasDecorridos, int diasNoMes) {
+    private BigDecimal projecao(BigDecimal gasto, int diasDecorridos, int diasNoMes) {
         if (diasDecorridos < 10) {
             return ValorUtil.dinheiro(BigDecimal.ZERO);
         }
@@ -212,7 +221,7 @@ public class OrcamentoService {
         return gasto.multiply(BigDecimal.valueOf(diasNoMes)).divide(BigDecimal.valueOf(diasDecorridos), 2, RoundingMode.HALF_UP);
     }
 
-    private static SituacaoOrcamento situacao(BigDecimal gasto, BigDecimal limite) {
+    private SituacaoOrcamento situacao(BigDecimal gasto, BigDecimal limite) {
         if (gasto.compareTo(limite) >= 0) {
             return SituacaoOrcamento.ESTOURADO;
         }

@@ -5,4 +5,5 @@ public enum Tendencia {
     ALTA,
     BAIXA,
     ESTAVEL
+
 }

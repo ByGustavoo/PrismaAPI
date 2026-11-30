@@ -60,7 +60,7 @@ class MetaServiceTest extends AbstractTest {
     }
 
     @Test
-    void registrarPrecoTest() {
+    void salvarPrecoTest() {
         var idMeta = buscar(metaRepository, meta -> meta.getNome().equals("Notebook para edição")).getId();
 
         var salvarMetaPrecoDTO = new SalvarMetaPrecoDTO(
@@ -68,7 +68,7 @@ class MetaServiceTest extends AbstractTest {
                 LocalDate.now(),
                 "Promoção relâmpago");
 
-        var meta = Assertions.assertDoesNotThrow(() -> metaService.registrarPreco(idMeta, salvarMetaPrecoDTO));
+        var meta = Assertions.assertDoesNotThrow(() -> metaService.salvarPreco(idMeta, salvarMetaPrecoDTO));
         Assertions.assertNotNull(meta);
     }
 

@@ -5,4 +5,5 @@ public enum OrdenacaoLancamento {
     DATA,
     DESCRICAO,
     VALOR
+
 }

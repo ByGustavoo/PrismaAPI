@@ -5,4 +5,5 @@ public enum SituacaoParcela {
     PAGA,
     ATUAL,
     FUTURA
+
 }

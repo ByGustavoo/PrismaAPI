@@ -33,13 +33,13 @@ public class MetaController implements MetaDocs {
     }
 
     @Override
-    public ResponseEntity<MetaDTO> atualizarMeta(UUID id, AtualizarMetaDTO atualizarMetaDTO) {
-        return ResponseEntity.ok(metaService.atualizar(id, atualizarMetaDTO));
+    public ResponseEntity<MetaDTO> salvarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.salvarPreco(id, salvarMetaPrecoDTO));
     }
 
     @Override
-    public ResponseEntity<MetaDTO> registrarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.registrarPreco(id, salvarMetaPrecoDTO));
+    public ResponseEntity<MetaDTO> atualizarMeta(UUID id, AtualizarMetaDTO atualizarMetaDTO) {
+        return ResponseEntity.ok(metaService.atualizar(id, atualizarMetaDTO));
     }
 
     @Override

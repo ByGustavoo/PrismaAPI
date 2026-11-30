@@ -180,7 +180,7 @@ src/main/java/br/com/prismaapi
 ├── model                       # dto, entity e mapper (MapStruct)
 ├── repository                  # Repositórios Spring Data, Specifications e busca sem acento
 ├── service                     # Regras de negócio e cálculos
-└── util                        # ValorUtil, TextoUtil e PeriodoUtil
+└── util                        # ValorUtil, TextoUtil, PeriodoUtil e SaldoUtil
 
 src/main/resources
 ├── application.yaml            # Configuração por perfil (dev, prod, test)

@@ -57,4 +57,23 @@ public record SalvarCartaoDTO(
         @Digits(integer = 12, fraction = 2, message = "O campo 'saldo' deve ter no máximo duas casas decimais!")
         BigDecimal saldo
 
-) {}
+) {
+
+    public SalvarCartaoDTO semCamposDeOutroTipo() {
+        var credito = tipo == TipoCartao.CREDITO;
+        var vale = tipo == TipoCartao.VALE_ALIMENTACAO || tipo == TipoCartao.VALE_REFEICAO;
+
+        return new SalvarCartaoDTO(
+                nome,
+                instituicao,
+                tipo,
+                situacao,
+                bandeira,
+                ultimosDigitos,
+                credito ? limiteCredito : null,
+                credito ? diaFechamento : null,
+                credito ? diaVencimento : null,
+                idConta,
+                vale ? saldo : null);
+    }
+}

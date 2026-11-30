@@ -14,6 +14,7 @@ import br.com.prismaapi.model.dto.relatorio.BaldeRelatorio;
 import br.com.prismaapi.model.dto.relatorio.GastoOrigemDTO;
 import br.com.prismaapi.model.dto.relatorio.PatrimonioDTO;
 import br.com.prismaapi.model.dto.relatorio.RelatorioDTO;
+import br.com.prismaapi.model.dto.relatorio.projection.GastoOrigemProjecao;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.service.investimento.InvestimentoService;
@@ -63,12 +64,7 @@ public class RelatorioService {
 
         var baldes = baldes(dataInicial, dataFinal, dias);
         var mesesDoPatrimonio = mesesDoPatrimonio(dataInicial, dataFinal);
-
-        var datasDoSaldo = new ArrayList<LocalDate>();
-        baldes.forEach(balde -> datasDoSaldo.add(balde.fim()));
-        mesesDoPatrimonio.forEach(mes -> datasDoSaldo.add(fechamento(mes, hoje)));
-
-        var linhaDoSaldo = saldoService.linhaDoSaldo(datasDoSaldo, hoje);
+        var linhaDoSaldo = saldoService.linhaDoSaldo(datasDoSaldo(baldes, mesesDoPatrimonio, hoje), hoje);
 
         return new RelatorioDTO(
                 dataInicial,
@@ -83,11 +79,11 @@ public class RelatorioService {
                 porCategoria(TipoLancamento.RECEITA, dataInicial, dataFinal, receitas),
                 fluxoCaixa(baldes, dataInicial, dataFinal),
                 despesasPorOrigem(dataInicial, dataFinal, despesas),
-                baldes.stream().map(balde -> new SaldoDTO(balde.rotulo(), ValorUtil.dinheiro(linhaDoSaldo.em(balde.fim())))).toList(),
+                saldos(baldes, linhaDoSaldo),
                 patrimonio(mesesDoPatrimonio, linhaDoSaldo, hoje));
     }
 
-    private static void validar(LocalDate dataInicial, LocalDate dataFinal) {
+    private void validar(LocalDate dataInicial, LocalDate dataFinal) {
         if (dataInicial == null || dataFinal == null) {
             log.warn("Informe o início e o fim do período!");
             throw new RequisicaoInvalidaException("Informe o início e o fim do período!");
@@ -96,25 +92,36 @@ public class RelatorioService {
         PeriodoUtil.validar(dataInicial, dataFinal);
     }
 
-    private static List<BaldeRelatorio> baldes(LocalDate inicio, LocalDate fim, long dias) {
+    private List<BaldeRelatorio> baldes(LocalDate inicio, LocalDate fim, long dias) {
+        if (dias <= 10) return baldesDiarios(inicio, fim);
+        if (dias <= 45) return baldesSemanais(inicio, fim);
+
+        return baldesMensais(inicio, fim);
+    }
+
+    private List<BaldeRelatorio> baldesDiarios(LocalDate inicio, LocalDate fim) {
         var baldes = new ArrayList<BaldeRelatorio>();
 
-        if (dias <= 10) {
-            for (var dia = inicio; !dia.isAfter(fim); dia = dia.plusDays(1)) {
-                baldes.add(new BaldeRelatorio(dia.format(FORMATO_DO_DIA), dia, dia));
-            }
-
-            return baldes;
+        for (var dia = inicio; !dia.isAfter(fim); dia = dia.plusDays(1)) {
+            baldes.add(new BaldeRelatorio(dia.format(FORMATO_DO_DIA), dia, dia));
         }
 
-        if (dias <= 45) {
-            for (var comeco = inicio; !comeco.isAfter(fim); comeco = comeco.plusWeeks(1)) {
-                var termino = comeco.plusDays(6);
-                baldes.add(new BaldeRelatorio(comeco.format(FORMATO_DO_DIA), comeco, termino.isAfter(fim) ? fim : termino));
-            }
+        return baldes;
+    }
 
-            return baldes;
+    private List<BaldeRelatorio> baldesSemanais(LocalDate inicio, LocalDate fim) {
+        var baldes = new ArrayList<BaldeRelatorio>();
+
+        for (var comeco = inicio; !comeco.isAfter(fim); comeco = comeco.plusWeeks(1)) {
+            var termino = comeco.plusDays(6);
+            baldes.add(new BaldeRelatorio(comeco.format(FORMATO_DO_DIA), comeco, termino.isAfter(fim) ? fim : termino));
         }
+
+        return baldes;
+    }
+
+    private List<BaldeRelatorio> baldesMensais(LocalDate inicio, LocalDate fim) {
+        var baldes = new ArrayList<BaldeRelatorio>();
 
         for (var mes = YearMonth.from(inicio); !mes.isAfter(YearMonth.from(fim)); mes = mes.plusMonths(1)) {
             var comeco = mes.atDay(1).isBefore(inicio) ? inicio : mes.atDay(1);
@@ -125,7 +132,22 @@ public class RelatorioService {
         return baldes;
     }
 
-    private static List<YearMonth> mesesDoPatrimonio(LocalDate inicio, LocalDate fim) {
+    private List<LocalDate> datasDoSaldo(List<BaldeRelatorio> baldes, List<YearMonth> mesesDoPatrimonio, LocalDate hoje) {
+        var datas = new ArrayList<LocalDate>();
+
+        baldes.forEach(balde -> datas.add(balde.fim()));
+        mesesDoPatrimonio.forEach(mes -> datas.add(fechamento(mes, hoje)));
+
+        return datas;
+    }
+
+    private List<SaldoDTO> saldos(List<BaldeRelatorio> baldes, LinhaDoSaldo linhaDoSaldo) {
+        return baldes.stream()
+                .map(balde -> new SaldoDTO(balde.rotulo(), ValorUtil.dinheiro(linhaDoSaldo.em(balde.fim()))))
+                .toList();
+    }
+
+    private List<YearMonth> mesesDoPatrimonio(LocalDate inicio, LocalDate fim) {
         var ultimoMes = YearMonth.from(fim);
         var quantidade = Math.max(YearMonth.from(inicio).until(ultimoMes, ChronoUnit.MONTHS) + 1, 6);
 
@@ -158,10 +180,17 @@ public class RelatorioService {
     private List<GastoOrigemDTO> despesasPorOrigem(LocalDate inicio, LocalDate fim, BigDecimal total) {
         return lancamentoRepository.agruparDespesasPorOrigem(inicio, fim)
                 .stream()
-                .map(gasto -> gasto.idConta() != null
-                        ? new GastoOrigemDTO(gasto.idConta(), gasto.nomeConta(), GrupoOrigem.CONTA, ValorUtil.dinheiro(gasto.valor()), ValorUtil.fracao(gasto.valor(), total))
-                        : new GastoOrigemDTO(gasto.idCartao(), gasto.nomeCartao(), GrupoOrigem.CARTAO, ValorUtil.dinheiro(gasto.valor()), ValorUtil.fracao(gasto.valor(), total)))
+                .map(gasto -> gastoDaOrigem(gasto, total))
                 .toList();
+    }
+
+    private GastoOrigemDTO gastoDaOrigem(GastoOrigemProjecao gasto, BigDecimal total) {
+        var valor = ValorUtil.dinheiro(gasto.valor());
+        var fracao = ValorUtil.fracao(gasto.valor(), total);
+
+        if (gasto.idConta() != null) return new GastoOrigemDTO(gasto.idConta(), gasto.nomeConta(), GrupoOrigem.CONTA, valor, fracao);
+
+        return new GastoOrigemDTO(gasto.idCartao(), gasto.nomeCartao(), GrupoOrigem.CARTAO, valor, fracao);
     }
 
     private List<PatrimonioDTO> patrimonio(List<YearMonth> meses, LinhaDoSaldo linhaDoSaldo, LocalDate hoje) {
@@ -174,14 +203,14 @@ public class RelatorioService {
                 .toList();
     }
 
-    private static BigDecimal somarNoBalde(List<MovimentoDiarioProjecao> movimentos, BaldeRelatorio balde, TipoLancamento tipo) {
+    private BigDecimal somarNoBalde(List<MovimentoDiarioProjecao> movimentos, BaldeRelatorio balde, TipoLancamento tipo) {
         return ValorUtil.dinheiro(ValorUtil.somar(movimentos.stream()
                 .filter(movimento -> movimento.tipo() == tipo)
                 .filter(movimento -> balde.contem(movimento.data()))
                 .map(MovimentoDiarioProjecao::valor)));
     }
 
-    private static LocalDate fechamento(YearMonth mes, LocalDate hoje) {
+    private LocalDate fechamento(YearMonth mes, LocalDate hoje) {
         return mes.equals(YearMonth.from(hoje)) ? hoje : mes.atEndOfMonth();
     }
 }

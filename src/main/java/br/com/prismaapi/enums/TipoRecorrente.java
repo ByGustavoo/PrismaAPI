@@ -4,4 +4,5 @@ public enum TipoRecorrente {
 
     RECEITA,
     DESPESA
+
 }

@@ -35,7 +35,7 @@ public record PeriodoDashboard(
         return resolver(dataInicial.minusMonths(meses), dataFinal.minusMonths(meses), hoje);
     }
 
-    public int quantidadeDeMeses() {
+    private int quantidadeDeMeses() {
         return (int) ChronoUnit.MONTHS.between(dataInicial, dataFinal) + 1;
     }
 

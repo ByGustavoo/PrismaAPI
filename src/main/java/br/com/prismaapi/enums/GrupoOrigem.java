@@ -4,4 +4,5 @@ public enum GrupoOrigem {
 
     CONTA,
     CARTAO
+
 }

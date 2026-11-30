@@ -5,4 +5,5 @@ public enum TipoMovimentacaoInvestimento {
     APORTE,
     RESGATE,
     RENDIMENTO
+
 }

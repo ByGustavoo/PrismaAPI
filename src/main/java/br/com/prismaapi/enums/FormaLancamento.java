@@ -6,4 +6,5 @@ public enum FormaLancamento {
     CONTA,
     DINHEIRO,
     CARTAO_CREDITO
+
 }

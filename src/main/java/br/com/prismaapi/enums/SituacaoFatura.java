@@ -7,4 +7,5 @@ public enum SituacaoFatura {
     FUTURA,
     FECHADA,
     VENCIDA
+
 }

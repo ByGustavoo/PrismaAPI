@@ -1,9 +1,15 @@
 package br.com.prismaapi.model.mapper.recorrente;
 
+import br.com.prismaapi.enums.Frequencia;
+import br.com.prismaapi.enums.TipoRecorrente;
+import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
 import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
+import br.com.prismaapi.model.mapper.texto.TextoMapper;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -11,7 +17,7 @@ import org.mapstruct.MappingTarget;
 import java.time.LocalDate;
 import java.util.UUID;
 
-@Mapper(componentModel = "spring", uses = CategoriaMapper.class)
+@Mapper(componentModel = "spring", uses = {CategoriaMapper.class, TextoMapper.class})
 public interface RecorrenteMapper {
 
     @Mapping(target = "idOrigem", expression = "java(idOrigem(recorrente))")
@@ -20,22 +26,38 @@ public interface RecorrenteMapper {
     RecorrenteDTO toDTO(Recorrente recorrente, LocalDate proximoVencimento);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "conta", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
+    @Mapping(target = "conta", source = "vinculos.conta")
     @Mapping(target = "dataAtualizacao", ignore = true)
-    @Mapping(target = "diaVencimento", ignore = true)
-    Recorrente toEntity(SalvarRecorrenteDTO salvarRecorrenteDTO);
+    @Mapping(target = "cartao", source = "vinculos.cartao")
+    @Mapping(target = "diaVencimento", source = "diaVencimento")
+    @Mapping(target = "categoria", source = "vinculos.categoria")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    Recorrente toEntity(SalvarRecorrenteDTO salvarRecorrenteDTO, VinculosLancamento vinculos, Short diaVencimento);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "conta", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
+    @Mapping(target = "conta", source = "vinculos.conta")
     @Mapping(target = "dataAtualizacao", ignore = true)
-    @Mapping(target = "diaVencimento", ignore = true)
-    void updateEntity(SalvarRecorrenteDTO salvarRecorrenteDTO, @MappingTarget Recorrente recorrente);
+    @Mapping(target = "cartao", source = "vinculos.cartao")
+    @Mapping(target = "diaVencimento", source = "diaVencimento")
+    @Mapping(target = "categoria", source = "vinculos.categoria")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    void updateEntity(SalvarRecorrenteDTO salvarRecorrenteDTO, VinculosLancamento vinculos, Short diaVencimento, @MappingTarget Recorrente recorrente);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "frequencia", source = "frequencia")
+    @Mapping(target = "situacao", constant = "ATIVO")
+    @Mapping(target = "valor", source = "lancamento.valor")
+    @Mapping(target = "conta", source = "lancamento.conta")
+    @Mapping(target = "cartao", source = "lancamento.cartao")
+    @Mapping(target = "diaVencimento", source = "diaVencimento")
+    @Mapping(target = "lancarAutomaticamente", constant = "true")
+    @Mapping(target = "categoria", source = "lancamento.categoria")
+    @Mapping(target = "descricao", source = "lancamento.descricao")
+    @Mapping(target = "proximoVencimento", source = "proximoVencimento")
+    @Mapping(target = "tipo", expression = "java(TipoRecorrente.valueOf(lancamento.getTipo().name()))")
+    Recorrente toRecorrente(Lancamento lancamento, Frequencia frequencia, Short diaVencimento, LocalDate proximoVencimento);
 
     default UUID idOrigem(Recorrente recorrente) {
         if (recorrente.getConta() != null) return recorrente.getConta().getId();

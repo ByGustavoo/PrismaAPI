@@ -15,8 +15,8 @@ import br.com.prismaapi.model.mapper.cartao.CartaoMapper;
 import br.com.prismaapi.model.mapper.conta.ContaMapper;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
-import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
+import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.util.TextoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -78,7 +78,7 @@ public class ContaService {
         validarDuplicidade(salvarContaDTO, null);
 
         var conta = contaMapper.toEntity(salvarContaDTO);
-        preencher(conta, salvarContaDTO);
+        ajustarInclusaoNoTotal(conta, salvarContaDTO);
 
         return contaMapper.toDTO(contaRepository.save(conta));
     }
@@ -92,7 +92,7 @@ public class ContaService {
         validarDuplicidade(salvarContaDTO, id);
 
         contaMapper.updateEntity(salvarContaDTO, conta);
-        preencher(conta, salvarContaDTO);
+        ajustarInclusaoNoTotal(conta, salvarContaDTO);
 
         return contaMapper.toDTO(conta);
     }
@@ -155,9 +155,7 @@ public class ContaService {
         }
     }
 
-    private static void preencher(Conta conta, SalvarContaDTO salvarContaDTO) {
-        conta.setNome(salvarContaDTO.nome());
-        conta.setInstituicao(salvarContaDTO.instituicao());
+    private void ajustarInclusaoNoTotal(Conta conta, SalvarContaDTO salvarContaDTO) {
         conta.setIncluirNoTotal(salvarContaDTO.situacao() == Situacao.ATIVO && salvarContaDTO.incluirNoTotal());
     }
 }

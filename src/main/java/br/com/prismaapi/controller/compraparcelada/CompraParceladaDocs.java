@@ -83,6 +83,48 @@ public interface CompraParceladaDocs {
     })
     ResponseEntity<CompraParceladaDTO> salvarCompraParcelada(@RequestBody @Valid SalvarCompraParceladaDTO salvarCompraParceladaDTO);
 
+    @PostMapping("/{id}/parcelas/{numero}/pagamento")
+    @Operation(
+            summary = "Registra o pagamento antecipado de uma parcela",
+            description = """
+                    Marca como paga, com a data de hoje, uma parcela que ainda não venceu, e devolve o \
+                    pagamento registrado. Não há corpo na requisição.
+
+                    O pagamento gera uma despesa PAGA na conta de pagamento do cartão, com o valor da \
+                    parcela, a categoria da compra e a descrição seguida do número da parcela, e debita \
+                    o saldo dessa conta. Sem conta de pagamento definida no cartão, o pagamento é recusado.
+
+                    A parcela paga continua na fatura do seu mês, mas sai do que falta pagar nela, do \
+                    limite comprometido do cartão, dos avisos e da previsão. A parcela vencida já conta \
+                    como paga e é recusada, assim como a que já tem pagamento registrado.""")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Pagamento da parcela registrado com sucesso!"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Id ou número da parcela inválido!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Compra parcelada ou parcela não encontrada!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Parcela já paga, ou cartão sem conta de pagamento!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<PagamentoParcelaDTO> salvarPagamentoParcela(
+            @Parameter(description = "Id da compra parcelada")
+            @PathVariable UUID id,
+
+            @Parameter(description = "Número da parcela, a partir de 1")
+            @PathVariable Integer numero);
+
     @PutMapping("/{id}")
     @Operation(
             summary = "Atualiza uma compra parcelada",
@@ -148,48 +190,6 @@ public interface CompraParceladaDocs {
     ResponseEntity<Void> deletarCompraParcelada(
             @Parameter(description = "Id da compra parcelada")
             @PathVariable UUID id);
-
-    @PostMapping("/{id}/parcelas/{numero}/pagamento")
-    @Operation(
-            summary = "Registra o pagamento antecipado de uma parcela",
-            description = """
-                    Marca como paga, com a data de hoje, uma parcela que ainda não venceu, e devolve o \
-                    pagamento registrado. Não há corpo na requisição.
-
-                    O pagamento gera uma despesa PAGA na conta de pagamento do cartão, com o valor da \
-                    parcela, a categoria da compra e a descrição seguida do número da parcela, e debita \
-                    o saldo dessa conta. Sem conta de pagamento definida no cartão, o pagamento é recusado.
-
-                    A parcela paga continua na fatura do seu mês, mas sai do que falta pagar nela, do \
-                    limite comprometido do cartão, dos avisos e da previsão. A parcela vencida já conta \
-                    como paga e é recusada, assim como a que já tem pagamento registrado.""")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Pagamento da parcela registrado com sucesso!"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Id ou número da parcela inválido!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Compra parcelada ou parcela não encontrada!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "409",
-                    description = "Parcela já paga, ou cartão sem conta de pagamento!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<PagamentoParcelaDTO> registrarPagamentoParcela(
-            @Parameter(description = "Id da compra parcelada")
-            @PathVariable UUID id,
-
-            @Parameter(description = "Número da parcela, a partir de 1")
-            @PathVariable Integer numero);
 
     @DeleteMapping("/{id}/parcelas/{numero}/pagamento")
     @Operation(

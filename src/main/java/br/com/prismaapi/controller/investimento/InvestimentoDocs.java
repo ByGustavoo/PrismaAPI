@@ -163,39 +163,6 @@ public interface InvestimentoDocs {
                     pela quantidade) e cotacao.""")
     ResponseEntity<InvestimentoDTO> salvarAcao(@RequestBody @Valid SalvarAcaoDTO salvarAcaoDTO);
 
-    @PutMapping("/{id}")
-    @Operation(
-            summary = "Atualiza um investimento",
-            description = """
-                    Substitui nome, classe, instituição, a marca de reserva de emergência e observações. \
-                    Os valores não são editáveis: \
-                    aportado, valor atual e datas saem das movimentações, e mudá-los à mão apagaria a \
-                    história da série. Para mexer neles, registre um aporte ou um saldo.
-
-                    Observações que não vierem no corpo são limpas, e não preservadas.""")
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Investimento atualizado com sucesso!"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Corpo da requisição ou id inválido!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Investimento não encontrado!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Erro interno do servidor!",
-                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
-    })
-    ResponseEntity<InvestimentoDTO> atualizarInvestimento(
-            @Parameter(description = "Id do investimento")
-            @PathVariable UUID id,
-
-            @RequestBody @Valid AtualizarInvestimentoDTO atualizarInvestimentoDTO);
-
     @PostMapping("/{id}/aportes")
     @Operation(
             summary = "Registra um aporte num investimento",
@@ -230,7 +197,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarAporte(
+    ResponseEntity<InvestimentoDTO> salvarAporte(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
@@ -269,7 +236,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarResgate(
+    ResponseEntity<InvestimentoDTO> salvarResgate(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
@@ -304,7 +271,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarSaldo(
+    ResponseEntity<InvestimentoDTO> salvarSaldo(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
@@ -342,7 +309,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarCompra(
+    ResponseEntity<InvestimentoDTO> salvarCompra(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
@@ -381,7 +348,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarVenda(
+    ResponseEntity<InvestimentoDTO> salvarVenda(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
@@ -415,11 +382,44 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> registrarCotacao(
+    ResponseEntity<InvestimentoDTO> salvarCotacao(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
             @RequestBody @Valid SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO);
+
+    @PutMapping("/{id}")
+    @Operation(
+            summary = "Atualiza um investimento",
+            description = """
+                    Substitui nome, classe, instituição, a marca de reserva de emergência e observações. \
+                    Os valores não são editáveis: \
+                    aportado, valor atual e datas saem das movimentações, e mudá-los à mão apagaria a \
+                    história da série. Para mexer neles, registre um aporte ou um saldo.
+
+                    Observações que não vierem no corpo são limpas, e não preservadas.""")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Investimento atualizado com sucesso!"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Corpo da requisição ou id inválido!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Investimento não encontrado!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno do servidor!",
+                    content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+    })
+    ResponseEntity<InvestimentoDTO> atualizarInvestimento(
+            @Parameter(description = "Id do investimento")
+            @PathVariable UUID id,
+
+            @RequestBody @Valid AtualizarInvestimentoDTO atualizarInvestimentoDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

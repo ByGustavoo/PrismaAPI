@@ -3,9 +3,12 @@ package br.com.prismaapi.model.mapper.compraparcelada;
 import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaDTO;
 import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaDTO;
 import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
+import br.com.prismaapi.model.entity.cartao.Cartao;
+import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
 import br.com.prismaapi.model.entity.parcelapaga.ParcelaPaga;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
+import br.com.prismaapi.model.mapper.texto.TextoMapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -13,7 +16,7 @@ import org.mapstruct.MappingTarget;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-@Mapper(componentModel = "spring", uses = CategoriaMapper.class)
+@Mapper(componentModel = "spring", uses = {CategoriaMapper.class, TextoMapper.class})
 public interface CompraParceladaMapper {
 
     @Mapping(target = "idCartao", source = "cartao.id")
@@ -21,25 +24,36 @@ public interface CompraParceladaMapper {
     CompraParceladaDTO toDTO(CompraParcelada compraParcelada);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
-    @Mapping(target = "primeiroMes", ignore = true)
+    @Mapping(target = "cartao", source = "cartao")
+    @Mapping(target = "categoria", source = "categoria")
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
-    CompraParcelada toEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO);
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    CompraParcelada toEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO, Cartao cartao, Categoria categoria);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "cartao", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
-    @Mapping(target = "primeiroMes", ignore = true)
+    @Mapping(target = "cartao", source = "cartao")
+    @Mapping(target = "categoria", source = "categoria")
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
-    void updateEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO, @MappingTarget CompraParcelada compraParcelada);
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    void updateEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO, Cartao cartao, Categoria categoria, @MappingTarget CompraParcelada compraParcelada);
 
     @Mapping(target = "idCompra", source = "compraParcelada.id")
     PagamentoParcelaDTO toPagamentoDTO(ParcelaPaga parcelaPaga);
 
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "numero", source = "numero")
+    @Mapping(target = "dataCriacao", ignore = true)
+    @Mapping(target = "dataPagamento", source = "dataPagamento")
+    @Mapping(target = "compraParcelada", source = "compraParcelada")
+    ParcelaPaga toParcelaPaga(CompraParcelada compraParcelada, Short numero, LocalDate dataPagamento);
+
     default YearMonth toYearMonth(LocalDate data) {
         return data == null ? null : YearMonth.from(data);
+    }
+
+    default LocalDate toPrimeiroDia(YearMonth mes) {
+        return mes == null ? null : mes.atDay(1);
     }
 }

@@ -14,7 +14,7 @@ import java.nio.file.Paths;
 @SpringBootTest
 class AvisoControllerTest extends AbstractControllerTest {
 
-    private String registrarAdiamentoAvisoRequest;
+    private String salvarAdiamentoAvisoRequest;
     private String atualizarPreferenciasAvisosRequest;
 
     @Autowired
@@ -22,8 +22,8 @@ class AvisoControllerTest extends AbstractControllerTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        if (registrarAdiamentoAvisoRequest == null) {
-            registrarAdiamentoAvisoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/aviso/registrarAdiamentoAvisoRequest.json")));
+        if (salvarAdiamentoAvisoRequest == null) {
+            salvarAdiamentoAvisoRequest = new String(Files.readAllBytes(Paths.get("src/test/resources/requests/aviso/salvarAdiamentoAvisoRequest.json")));
         }
 
         if (atualizarPreferenciasAvisosRequest == null) {
@@ -37,30 +37,30 @@ class AvisoControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    void registrarLeituraAvisoTest() throws Exception {
+    void salvarLeituraAvisoTest() throws Exception {
         var idAviso = avisoService.listar().getFirst().id();
 
         testPost("/v1/avisos/" + idAviso + "/leitura", "");
     }
 
     @Test
-    void registrarAdiamentoAvisoTest() throws Exception {
+    void salvarAdiamentoAvisoTest() throws Exception {
         var idAviso = avisoService.listar().getFirst().id();
 
-        testPost("/v1/avisos/" + idAviso + "/adiamento", registrarAdiamentoAvisoRequest);
+        testPost("/v1/avisos/" + idAviso + "/adiamento", salvarAdiamentoAvisoRequest);
     }
 
     @Test
     void deletarLeituraAvisoTest() throws Exception {
         var idAviso = avisoService.listar().getFirst().id();
 
-        avisoService.registrarLeitura(idAviso);
+        avisoService.salvarLeitura(idAviso);
 
         testDelete("/v1/avisos/" + idAviso + "/leitura");
     }
 
     @Test
-    void registrarLeituraAvisosTest() throws Exception {
+    void salvarLeituraAvisosTest() throws Exception {
         testPost("/v1/avisos/leitura", "");
     }
 

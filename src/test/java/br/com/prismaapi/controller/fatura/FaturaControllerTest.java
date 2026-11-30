@@ -45,7 +45,7 @@ class FaturaControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    void registrarPagamentoFaturaTest() throws Exception {
+    void salvarPagamentoFaturaTest() throws Exception {
         var idFatura = faturaEmAberto();
 
         testPost("/v1/faturas/" + idFatura + "/pagamento", "");
@@ -55,7 +55,7 @@ class FaturaControllerTest extends AbstractControllerTest {
     void deletarPagamentoFaturaTest() throws Exception {
         var idFatura = faturaEmAberto();
 
-        faturaService.registrarPagamento(idFatura);
+        faturaService.salvarPagamento(idFatura);
 
         testDelete("/v1/faturas/" + idFatura + "/pagamento");
     }
