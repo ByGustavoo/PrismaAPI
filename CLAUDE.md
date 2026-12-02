@@ -56,13 +56,8 @@ src/main/resources/
   application.yaml config base + perfis dev, prod e test
   banner.txt       banner do start, com ${build.version} e ${build.data}
   log4j2.xml       console em dev, arquivo rotativo em /app/logs em prod
-  db/migration/    V1.0__CreateTables.sql (esquema), V1.1__InsertCategorias.sql (catálogo de categorias),
-                   V1.3__CreateParcelasPagas.sql (pagamento antecipado de parcela),
-                   V1.5__AddPagamentoFaturaLancamentos.sql (pagamento de fatura na despesa do cartão) e
-                   V1.6__AddLancamentoDoPagamento.sql (conta de pagamento do cartão de crédito e vínculo
-                   do lançamento com a parcela paga e com a conta que pagou a fatura) e
-                   V1.8__CreateAvisos.sql (preferências dos avisos, tipos desligados e leituras); a mais
-                   recente é V2.9__AddDiaDoVencimentoDasRecorrentes.sql (dia de referência da recorrente)
+  db/migration/    V1.0__CreateTables.sql (o esquema inteiro) e V1.1__InsertDadosIniciais.sql (as 18
+                   categorias e a linha de preferências dos avisos)
 .run/              run configurations do IntelliJ (ignoradas pelo Git)
 .github/workflows/ workflow.yml (build no PR) e release.yml (imagem, tag e Release no merge para main)
 Dockerfile         build em dois estágios: gradle:jdk25 compila, eclipse-temurin:25-jre executa
@@ -74,8 +69,7 @@ src/test/java/br/com/prismaapi/
   service/         um pacote por service: <Recurso>ServiceTest, um teste por método público
   repository/      um pacote por repositório, espelhando o main: <Recurso>RepositoryTest
 src/test/resources/
-  db/test/         V1.2__PopularBanco.sql, V1.4__PopularParcelasPagas.sql e
-                   V1.7__PopularContasDePagamento.sql, dados de exemplo aplicados só no perfil test
+  db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
 São 16 recursos sob `/v1`, com 64 endpoints no total: `avisos`, `cartoes`, `categorias`,
@@ -110,18 +104,24 @@ relatório HTML em `build/reports/jacoco`.
   `DATABASE_*`, com padrão `localhost:5432/prisma`), e o Flyway lê `classpath:db/migration` e
   `classpath:db/test`: a `V1.2__PopularBanco.sql` popula o banco com um ano de dados relativos à data em
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
-  **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.3`, a `V1.5`, a `V1.6`, a `V1.8`,
-  a `V1.9`, a `V2.0`, a `V2.2`, a `V2.3`, a `V2.4`, a `V2.6`, a `V2.7`, a `V2.9` e a `V3.0` são de produção, e a `V1.4`, a `V1.7`, a `V2.1`,
-  a `V2.5` e a `V2.8` são carga de teste. O perfil `test` leva `spring.flyway.out-of-order: true`, porque
-  num banco que o `dev` já levou até a `V1.5` a `V1.4` fica pendente abaixo da última aplicada, e sem
-  isso o Flyway recusa o banco; por rodar sobre dados que podem já existir, a carga usa `ON CONFLICT`. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas, e a carga que depende dela vem num arquivo novo depois — renumerar a
-  `V1.2` obrigaria a recriar todo banco que já a aplicou.
+  **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
+  produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
+  arquivo das duas pastas (a próxima é a `V1.3`), e a carga que depende dela vem num arquivo novo
+  depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
+  `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
+  fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
 - O perfil `dev` leva `spring.flyway.ignore-migration-patterns: "*:missing,*:future"`. O banco local
   de desenvolvimento costuma ser o mesmo em que os testes já rodaram, então ele tem a `V1.2` no
-  histórico, e o `dev` não a enxerga no classpath. Enquanto a carga de teste era a versão mais alta,
-  o Flyway a tratava como futura e a ignorava sozinho; com a `V1.3` ela passou a ser uma migração
-  faltando, e a aplicação não subia. `prod` e `test` continuam com a validação estrita.
+  histórico, e o `dev` não a enxerga no classpath: assim que houver uma migração de produção acima
+  dela, ela vira uma migração faltando, e a aplicação não sobe sem o padrão. `prod` e `test` continuam
+  com a validação estrita.
+- **As migrations foram consolidadas no PRM-69** (dezembro de 2026). Eram quinze de produção, em que
+  várias corrigiam a anterior, e seis cargas de teste; viraram a `V1.0` (o esquema final, com as
+  colunas na mesma ordem em que os `ALTER` as tinham deixado) e a `V1.1`, e a carga virou uma só. O
+  esquema que elas criam é idêntico, no `pg_dump --schema-only`, ao do banco de produção. O banco de
+  produção não foi recriado: o histórico do Flyway dele foi trocado pelas duas linhas novas, e o banco
+  antigo ficou como `prisma_old`. Banco local criado antes disso tem o histórico antigo, e o Flyway o
+  recusa: recrie-o (`DROP SCHEMA prisma CASCADE`) e deixe as migrations montarem de novo.
   O `RedisConfig` não vale no perfil, e `spring.cache.type: none` desliga o cache, então os testes não
   dependem de um Redis rodando
 - Variáveis obrigatórias em `dev` e `prod`: `DATABASE_IP`, `DATABASE_PORT`,
@@ -211,10 +211,8 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 ## Estado atual
 
 - Todos os endpoints que o PrismaWeb consome estão implementados, com o esquema em `V1.0` e o catálogo
-  fixo de 18 categorias: 17 em `V1.1` e "Benefícios" (receita) em `V2.6` (`token_cor` de 1 a 16, sem
-  cor repetida dentro do mesmo tipo). A migração de categorias usa
-  `ON CONFLICT (nome, tipo) DO UPDATE SET token_cor` para rodar sobre bancos que já tinham as
-  categorias inseridas à mão. "Benefícios" existe para vale e auxílio, que caíam em "Outras receitas";
+  fixo de 18 categorias em `V1.1` (`token_cor` de 1 a 16, sem cor repetida dentro do mesmo tipo).
+  "Benefícios" (receita) existe para vale e auxílio, que caíam em "Outras receitas";
   ela usa o token 4 porque, entre os livres nas receitas (13 a 16 já usados), é o mais distante delas
   sem ser o 6: menor distância OKLab de 0,203 no claro e 0,226 no escuro. O 6 é o vermelho, parente do
   `--negative`, e numa receita seria lido como perda.
@@ -235,7 +233,8 @@ mudar um sem os outros quebra rotas, migrations ou logs:
     `409`: desfazer é pelo pagamento, que apaga a despesa e devolve o saldo. A previsão tira esses
     lançamentos da média de despesa, porque as parcelas futuras já são projetadas à parte. Apagar a
     compra, ou reduzir as parcelas dela, só solta o vínculo (`ON DELETE SET NULL`): a despesa fica como
-    lançamento comum, porque o dinheiro saiu. Marcas anteriores à `V1.6` não têm lançamento.
+    lançamento comum, porque o dinheiro saiu. Marcas gravadas antes de existir esse vínculo não têm
+    lançamento.
   - **Despesa lançada direto no cartão**: já conta como despesa na data da compra, então o pagamento da
     fatura não cria outra. Ela recebe `id_conta_pagamento_fatura` junto de `data_pagamento_fatura`, e o
     valor sai do saldo da conta. Como não há lançamento na conta, quem reconstrói saldo lê esse
@@ -253,7 +252,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - A fatura inteira tambem pode ser marcada como paga (`POST` e `DELETE /v1/faturas/{id}/pagamento`). O
   pagamento é dos itens que ela tem naquele momento, e não do ciclo: as parcelas em aberto ganham
   linha em `parcelas_pagas`, inclusive as já vencidas, e as despesas do ciclo recebem
-  `lancamentos.data_pagamento_fatura` (`V1.5`), coluna que só o `FaturaService` escreve — o `PUT` do
+  `lancamentos.data_pagamento_fatura`, coluna que só o `FaturaService` escreve — o `PUT` do
   lançamento a preserva. Compra que entra depois numa fatura aberta volta a contar no
   `valorRestante`. Desfazer limpa todas as marcas da fatura, também as de parcela feitas uma a uma.
   Fatura sem nada a pagar responde `409`; desfazer sem pagamento registrado, `404`.
@@ -294,21 +293,18 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   é mais barato que passar por um índice; toda chave estrangeira já tem um índice que começa por ela,
   e `UNIQUE` e chave primária já criam o seu. Quem cresce é `lancamentos`, e ali o `buscarNaoPagosAte`
   dos avisos usava `lancamentos_data_idx`, lia o histórico inteiro até a data limite e descartava os
-  pagos depois. A `V2.3` cria `lancamentos_nao_pagos_data_idx`, parcial em `situacao <> 'PAGO'`: o
+  pagos depois. Por isso existe `lancamentos_nao_pagos_data_idx`, parcial em `situacao <> 'PAGO'`: o
   índice tem só o que ainda não foi pago, e continua pequeno enquanto o histórico cresce. Ele depende
   de a consulta escrever o enum como literal no JPQL; passado como parâmetro, o planejador não
   consegue provar a condição do índice e volta ao de data.
 - **Conta é só dinheiro do dia a dia** (`TipoConta`: `CORRENTE`, `SALARIO`, `OUTRA`). Reserva de
-  emergência, poupança e previdência eram tipos de conta e passaram a ser investimento (`V2.0` e
-  `V2.2`): a previdência existia nos dois cadastros e era contada duas vezes. Com isso saíram
-  `FinalidadeConta`, `EvolucaoContaService` e as rotas `/v1/contas/reservas` e `/v1/contas/{id}/evolucao`.
-  A `V2.2` não apaga nada: ela só troca o `CHECK` de `contas.tipo`, e falha se ainda houver conta de
-  reserva, em vez de sumir com dado real. A carga de teste tira as contas de reserva da `V1.2` na
-  `V2.1`, que vem entre as duas de produção, e num banco de dev que não roda a carga elas precisam
-  sair à mão antes da `V2.2`.
-- **Ações são acompanhadas pela quantidade** (`V2.7`). `investimentos` ganhou `codigo`, `quantidade` e
+  emergência, poupança e previdência eram tipos de conta e passaram a ser investimento: a previdência
+  existia nos dois cadastros e era contada duas vezes. Com isso saíram `FinalidadeConta`,
+  `EvolucaoContaService` e as rotas `/v1/contas/reservas` e `/v1/contas/{id}/evolucao`, e o `CHECK` de
+  `contas.tipo` só aceita os três tipos.
+- **Ações são acompanhadas pela quantidade**. `investimentos` tem `codigo`, `quantidade` e
   `cotacao`, só preenchidos em `ACOES` (`investimentos_posicao_so_em_acoes_check`), e
-  `movimentacoes_investimento` ganhou `quantidade`, `preco_unitario` e `taxas`. Não há tipo novo:
+  `movimentacoes_investimento` tem `quantidade`, `preco_unitario` e `taxas`. Não há tipo próprio:
   compra é `APORTE` com quantidade (valor = quantidade × preço + taxas), venda é `RESGATE` com quantidade
   (valor recebido = quantidade × preço − taxas) e cotação é `RENDIMENTO` com `preco_unitario` e
   `saldo_informado` = quantidade × cotação, gravado na hora. Na `serie`, o preço de uma compra ou venda
@@ -321,11 +317,11 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   venda e cotação recusam o resto (`MovimentacaoIncompativelComInvestimentoException`), todos `422`.
   A venda não passa da quantidade (`VendaMaiorQueQuantidadeException`) nem tem taxas acima do valor
   (`TaxasMaioresQueVendaException`), e ação não troca de classe no `PUT` (`TrocaDeClasseDeAcaoException`).
-  A ação cadastrada por valor antes da `V2.7` converte no `PUT`, que exige `codigo` e `quantidade`: o
+  A ação cadastrada por valor, antes de existir a quantidade, converte no `PUT`, que exige `codigo` e `quantidade`: o
   serviço grava um `RENDIMENTO` de hoje com a quantidade, o saldo atual e a cotação saldo ÷ quantidade,
   e o histórico por valor fica como estava. A transferência gerada diz "Compra — <código>" e
   "Venda — <código>", e o aviso de investimento desatualizado de uma ação diz "Confira a cotação de
-  <código>". A carga de teste `V2.8` cria a ação Petrobras (PETR4) com quantidade.
+  <código>". A carga de teste cria a ação Petrobras (PETR4) com quantidade.
 - Investimento tem série em `movimentacoes_investimento` (`APORTE` soma valor, `RESGATE` tira valor,
   `RENDIMENTO` guarda o saldo informado). `aportado`, `valor_atual`, `data_inicio` e
   `data_ultima_movimentacao` de `investimentos` são o resumo dessa série, regravado a cada
@@ -366,13 +362,13 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   PrismaWeb abre direto no formulário pelo `GET /lancamentos/{id}`: com só `/lancamentos`, o aviso de uma
   conta vencida há meses caía na lista inteira. Por lerem
   orçamento e metas, as escritas do `OrcamentoService` e do `MetaService` limpam também o cache `avisos`.
-- **Preferências e leituras dos avisos** (`V1.8`). `preferencias_avisos` tem uma linha só, criada pela
+- **Preferências e leituras dos avisos**. `preferencias_avisos` tem uma linha só, criada pela
   migração, com a antecedência (3, 7, 15 ou 30 dias, usada por faturas, lançamentos e recorrentes), o
   percentual do limite do cartão (70, 80 ou 90) e os lembretes de investimento (15, 30 ou 60 dias) e de
   meta (7, 15 ou 30 dias); os `CHECK` repetem as opções, e o `PreferenciasAvisosService` recusa outro
-  valor com `400` antes de chegar a eles, com uma mensagem por lembrete. Até a `V3.0` os dois aceitavam
-  15, 30, 60 ou 90: o usuário achou 90 dias longo demais e quis a semana nas metas, e a migração levou
-  quem tinha um prazo que saiu ao maior que continua valendo (60 e 30). Os tipos desligados ficam em `tipos_aviso_desligados` (`@ElementCollection`) e
+  valor com `400` antes de chegar a eles, com uma mensagem por lembrete. Os dois lembretes já aceitaram
+  15, 30, 60 ou 90: o usuário achou 90 dias longo demais e quis a semana nas metas, e quem tinha um
+  prazo que saiu foi levado ao maior que continua valendo (60 e 30). Os tipos desligados ficam em `tipos_aviso_desligados` (`@ElementCollection`) e
   não são nem calculados. `leituras_avisos` guarda, por id de aviso, a assinatura da situação lida —
   severidade, data e valor, sem a data nos avisos datados de hoje — e, no adiamento, `data_fim_adiamento`.
   O `AvisoService` devolve cada aviso com `estado` `NOVO`, `LIDO` ou `ADIADO`: a marca só vale enquanto
@@ -392,7 +388,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   tem regra própria (mesma origem e tipo, janela de três dias para semanal e quinzenal).
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
-- **Telas ocultas** (`V1.9`, `GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
+- **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
   que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quatorze opções do enum
   `Tela` — Dashboard e Configurações não entram, porque nunca ficam ocultos. O `PUT` substitui a lista
   inteira (repetidas contam uma vez) e o `GET` devolve na ordem do enum, que é a ordem do menu; o cache é
@@ -426,10 +422,9 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   devolve um lançamento no formato da listagem, para o frontend abrir um que não está na página, numa
   consulta só (`buscarCompleto`). O `@EntityGraph` da listagem e o `buscarRecentes` do dashboard trazem
   também a `recorrente`, que o `LancamentoMapper` lê: sem ela, cada recorrente da página era uma consulta.
-- **Recorrente é um cadastro só, de receita ou de despesa** (`V2.4`, tabela `recorrentes`, rota
-  `/v1/recorrentes`, `TipoRecorrente`). A tabela era `despesas_recorrentes`; a `V2.4` a renomeia junto
-  com restrições e índices e cria `tipo` com `DESPESA` como padrão, então as linhas antigas continuam
-  despesas. O usuário quis salário, vale e auxílio entrando sozinhos e escolheu um cadastro único em vez
+- **Recorrente é um cadastro só, de receita ou de despesa** (tabela `recorrentes`, rota
+  `/v1/recorrentes`, `TipoRecorrente`). A tabela se chamava `despesas_recorrentes`, e `tipo` tem
+  `DESPESA` como padrão porque as linhas de antes dele eram todas despesas. O usuário quis salário, vale e auxílio entrando sozinhos e escolheu um cadastro único em vez
   de dois iguais. A categoria precisa ser do lado do tipo (as mesmas exceções do lançamento) e a
   receita só entra em conta ou em cartão de vale (`OrigemDeReceitaInvalidaException`, `422`). O resumo
   devolve `custoMensal` e `custoAnual` só das despesas e `receitaMensal` das receitas;
@@ -438,14 +433,14 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.
-- **A recorrente mensal guarda o dia de referência** (`recorrentes.dia_vencimento`, `V2.9`). A
+- **A recorrente mensal guarda o dia de referência** (`recorrentes.dia_vencimento`). A
   `Frequencia` avança e recua pelo mês e põe a data nesse dia, ou no último dia do mês quando ele é mais
   curto: a de 31 cai em 28/02 e volta a 31/03. Antes, somar um mês à data anterior fazia a recorrente
   do dia 31 ficar no 28 para sempre depois de fevereiro, e o lançador gravava a data já escorregada. O
   dia vem da data informada; numa edição, a data que é o próprio dia de referência ajustado ao mês
   (28/02 para quem é do dia 31) mantém o dia, e qualquer outra o troca. Semanal e quinzenal ignoram o
-  dia. A `V2.9` preencheu o dia das recorrentes existentes com o dia do `proximo_vencimento`, então a que
-  já tinha escorregado para o 28 precisa de uma edição com a data certa. O campo não sai no DTO: o
+  dia. As recorrentes que já existiam receberam o dia do `proximo_vencimento`, então a que já tinha
+  escorregado para o 28 precisa de uma edição com a data certa. O campo não sai no DTO: o
   contrato com o PrismaWeb não mudou.
 - **Recorrente que lança sozinha** (`lancarAutomaticamente`). Ligada e ativa, ela vira uma receita ou
   despesa `PAGO` de verdade em cada data, na conta ou no cartão dela, com a categoria e o valor da
