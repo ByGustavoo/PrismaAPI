@@ -157,10 +157,13 @@ relatório HTML em `build/reports/jacoco`.
   da Release são a descrição do PR, seguidas do `docker pull` da versão e da lista que o
   `--generate-notes` monta com os títulos dos PRs; a descrição entra por variável de ambiente, nunca
   interpolada no script, e a execução manual sai sem ela. Push direto em `main`, sem PR, não gera release.
-- A versão vem da tag, não do arquivo: o `build.gradle.kts` declara
-  `version = providers.gradleProperty("versao").getOrElse("1.0.1")`, e o workflow passa a versão
-  calculada como `-Pversao`, então o que `GET /v1/sistema/versao` devolve é a versão da Release. O
-  `1.0.1` é só o valor de builds locais e a base da primeira release, quando ainda não há tag.
+- A versão vem da tag, não do arquivo: o workflow passa a versão calculada como `-Pversao`, então o que
+  `GET /v1/sistema/versao` devolve é a versão da Release. Sem `-Pversao` (o `bootRun` do dev, um build
+  local), o `build.gradle.kts` usa a maior tag `vX.Y.Z` do repositório (a mesma lista da esteira, sem
+  o `v`; o `git describe` pegaria a do branch atual, que pode ser antiga) e a data dela como `time` do `buildInfo`, para o dev mostrar a versão atual no PrismaWeb, pedido do
+  usuário. Sem git nem tag (o estágio de build do Docker não tem `.git`), cai em `1.0.1` e na hora do
+  build; o `1.0.1` também é a base da primeira release, quando ainda não há tag, e a esteira o lê do
+  arquivo pela linha `version =`.
 
 ## Convenções
 

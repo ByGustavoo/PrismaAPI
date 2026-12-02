@@ -1,4 +1,5 @@
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -10,10 +11,29 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
 }
 
-version = providers.gradleProperty("versao").getOrElse("1.0.1")
+fun saidaDoGit(vararg argumentos: String): String? =
+    runCatching {
+        providers.exec {
+            commandLine("git", *argumentos)
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+    }.getOrNull()?.ifBlank { null }
+
+val versaoDaEsteira: String? = providers.gradleProperty("versao").orNull
+val ultimaTag: String? =
+    if (versaoDaEsteira == null) {
+        saidaDoGit("tag", "--list", "v[0-9]*.[0-9]*.[0-9]*", "--sort=-v:refname")?.lineSequence()?.firstOrNull()
+    } else {
+        null
+    }
+
+version = versaoDaEsteira ?: ultimaTag?.removePrefix("v") ?: "1.0.1"
 group = "br.com.prismaapi"
 
-val instanteDoBuild: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+val instanteDoBuild: Instant = ultimaTag
+    ?.let { saidaDoGit("log", "-1", "--format=%cI", it) }
+    ?.let { OffsetDateTime.parse(it).toInstant() }
+    ?: Instant.now().truncatedTo(ChronoUnit.SECONDS)
 
 springBoot {
     buildInfo {
