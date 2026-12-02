@@ -15,5 +15,7 @@ INSERT INTO prisma.categorias (nome, tipo, token_cor) VALUES
     ('Salário', 'RECEITA', 14),
     ('Freelance', 'RECEITA', 15),
     ('Rendimentos', 'RECEITA', 16),
-    ('Outras receitas', 'RECEITA', 13)
-ON CONFLICT (nome, tipo) DO UPDATE SET token_cor = EXCLUDED.token_cor;
+    ('Outras receitas', 'RECEITA', 13),
+    ('Benefícios', 'RECEITA', 4);
+
+INSERT INTO prisma.preferencias_avisos (id) VALUES (gen_random_uuid());
