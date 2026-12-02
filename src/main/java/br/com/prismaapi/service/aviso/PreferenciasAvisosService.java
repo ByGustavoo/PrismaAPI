@@ -21,7 +21,6 @@ import java.util.Set;
 public class PreferenciasAvisosService {
 
     private final PreferenciasAvisosMapper preferenciasAvisosMapper;
-    private static final Set<Integer> LEMBRETES = Set.of(15, 30, 60, 90);
     private final PreferenciasAvisosRepository preferenciasAvisosRepository;
 
     @Cacheable("preferencias-avisos")
@@ -65,9 +64,14 @@ public class PreferenciasAvisosService {
             throw new RequisicaoInvalidaException("Escolha um limite do cartão de 70%, 80% ou 90%!");
         }
 
-        if (!LEMBRETES.contains(preferenciasAvisosDTO.diasLembreteInvestimento()) || !LEMBRETES.contains(preferenciasAvisosDTO.diasLembreteMeta())) {
-            log.warn("Escolha um lembrete de 15, 30, 60 ou 90 dias!");
-            throw new RequisicaoInvalidaException("Escolha um lembrete de 15, 30, 60 ou 90 dias!");
+        if (!Set.of(15, 30, 60).contains(preferenciasAvisosDTO.diasLembreteInvestimento())) {
+            log.warn("Escolha um lembrete de investimentos de 15, 30 ou 60 dias!");
+            throw new RequisicaoInvalidaException("Escolha um lembrete de investimentos de 15, 30 ou 60 dias!");
+        }
+
+        if (!Set.of(7, 15, 30).contains(preferenciasAvisosDTO.diasLembreteMeta())) {
+            log.warn("Escolha um lembrete de metas de 7, 15 ou 30 dias!");
+            throw new RequisicaoInvalidaException("Escolha um lembrete de metas de 7, 15 ou 30 dias!");
         }
     }
 }
