@@ -58,7 +58,7 @@ public interface AvisoDocs {
             description = """
                     Retorna os tipos de aviso desligados, a antecedência dos avisos com data (3, 7, 15 ou 30 \
                     dias), o percentual do limite do cartão que dispara o aviso (70, 80 ou 90) e os lembretes \
-                    de investimento e de meta (15, 30, 60 ou 90 dias).""")
+                    de investimento (15, 30 ou 60 dias) e de meta (7, 15 ou 30 dias).""")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",

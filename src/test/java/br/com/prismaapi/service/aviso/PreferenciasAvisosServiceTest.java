@@ -29,7 +29,7 @@ class PreferenciasAvisosServiceTest extends AbstractTest {
                 7,
                 80,
                 60,
-                30);
+                7);
 
         var preferencias = Assertions.assertDoesNotThrow(() -> preferenciasAvisosService.atualizar(preferenciasAvisosDTO));
         Assertions.assertNotNull(preferencias);

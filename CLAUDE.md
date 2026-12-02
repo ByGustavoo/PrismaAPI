@@ -111,7 +111,7 @@ relatório HTML em `build/reports/jacoco`.
   `classpath:db/test`: a `V1.2__PopularBanco.sql` popula o banco com um ano de dados relativos à data em
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.3`, a `V1.5`, a `V1.6`, a `V1.8`,
-  a `V1.9`, a `V2.0`, a `V2.2`, a `V2.3`, a `V2.4`, a `V2.6`, a `V2.7` e a `V2.9` são de produção, e a `V1.4`, a `V1.7`, a `V2.1`,
+  a `V1.9`, a `V2.0`, a `V2.2`, a `V2.3`, a `V2.4`, a `V2.6`, a `V2.7`, a `V2.9` e a `V3.0` são de produção, e a `V1.4`, a `V1.7`, a `V2.1`,
   a `V2.5` e a `V2.8` são carga de teste. O perfil `test` leva `spring.flyway.out-of-order: true`, porque
   num banco que o `dev` já levou até a `V1.5` a `V1.4` fica pendente abaixo da última aplicada, e sem
   isso o Flyway recusa o banco; por rodar sobre dados que podem já existir, a carga usa `ON CONFLICT`. Migração nova de produção leva o número seguinte ao último
@@ -157,10 +157,13 @@ relatório HTML em `build/reports/jacoco`.
   da Release são a descrição do PR, seguidas do `docker pull` da versão e da lista que o
   `--generate-notes` monta com os títulos dos PRs; a descrição entra por variável de ambiente, nunca
   interpolada no script, e a execução manual sai sem ela. Push direto em `main`, sem PR, não gera release.
-- A versão vem da tag, não do arquivo: o `build.gradle.kts` declara
-  `version = providers.gradleProperty("versao").getOrElse("1.0.1")`, e o workflow passa a versão
-  calculada como `-Pversao`, então o que `GET /v1/sistema/versao` devolve é a versão da Release. O
-  `1.0.1` é só o valor de builds locais e a base da primeira release, quando ainda não há tag.
+- A versão vem da tag, não do arquivo: o workflow passa a versão calculada como `-Pversao`, então o que
+  `GET /v1/sistema/versao` devolve é a versão da Release. Sem `-Pversao` (o `bootRun` do dev, um build
+  local), o `build.gradle.kts` usa a maior tag `vX.Y.Z` do repositório (a mesma lista da esteira, sem
+  o `v`; o `git describe` pegaria a do branch atual, que pode ser antiga) e a data dela como `time` do `buildInfo`, para o dev mostrar a versão atual no PrismaWeb, pedido do
+  usuário. Sem git nem tag (o estágio de build do Docker não tem `.git`), cai em `1.0.1` e na hora do
+  build; o `1.0.1` também é a base da primeira release, quando ainda não há tag, e a esteira o lê do
+  arquivo pela linha `version =`.
 
 ## Convenções
 
@@ -365,9 +368,11 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   orçamento e metas, as escritas do `OrcamentoService` e do `MetaService` limpam também o cache `avisos`.
 - **Preferências e leituras dos avisos** (`V1.8`). `preferencias_avisos` tem uma linha só, criada pela
   migração, com a antecedência (3, 7, 15 ou 30 dias, usada por faturas, lançamentos e recorrentes), o
-  percentual do limite do cartão (70, 80 ou 90) e os lembretes de investimento e de meta (15, 30, 60 ou
-  90 dias); os `CHECK` repetem as opções, e o `PreferenciasAvisosService` recusa outro valor com `400`
-  antes de chegar a eles. Os tipos desligados ficam em `tipos_aviso_desligados` (`@ElementCollection`) e
+  percentual do limite do cartão (70, 80 ou 90) e os lembretes de investimento (15, 30 ou 60 dias) e de
+  meta (7, 15 ou 30 dias); os `CHECK` repetem as opções, e o `PreferenciasAvisosService` recusa outro
+  valor com `400` antes de chegar a eles, com uma mensagem por lembrete. Até a `V3.0` os dois aceitavam
+  15, 30, 60 ou 90: o usuário achou 90 dias longo demais e quis a semana nas metas, e a migração levou
+  quem tinha um prazo que saiu ao maior que continua valendo (60 e 30). Os tipos desligados ficam em `tipos_aviso_desligados` (`@ElementCollection`) e
   não são nem calculados. `leituras_avisos` guarda, por id de aviso, a assinatura da situação lida —
   severidade, data e valor, sem a data nos avisos datados de hoje — e, no adiamento, `data_fim_adiamento`.
   O `AvisoService` devolve cada aviso com `estado` `NOVO`, `LIDO` ou `ADIADO`: a marca só vale enquanto
