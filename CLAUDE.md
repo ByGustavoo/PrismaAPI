@@ -415,10 +415,23 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `leituras_avisos` (uma consulta) a cada `GET` e não tem cache próprio. Por isso ler, adiar e devolver
   aos novos não limpam cache nenhum: marcar como lido não recalcula os avisos, nem obriga o próximo
   `GET` a recalculá-los. Quem muda os dados dos avisos continua limpando `avisos`.
-- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`RecorrentesLancadasPorMes`, em
-  `model/dto/recorrente`), usada pelo aviso de recorrente e pela previsão: conta o lançamento ligado à
-  recorrente e, entre os lançamentos sem recorrente, a mesma descrição normalizada. O lançador automático
-  tem regra própria (mesma origem e tipo, janela de três dias para semanal e quinzenal).
+- **"Esta ocorrência da recorrente já foi lançada?" tem uma regra só** (`RecorrentesLancadas`, em
+  `model/dto/recorrente`, com `Frequencia.mesmaOcorrencia`), usada pelo aviso de recorrente, pela previsão e
+  pelo livre para gastar: conta o lançamento ligado à recorrente e, entre os lançamentos sem recorrente, a
+  mesma descrição normalizada. Vale o mesmo mês, ou três dias de distância para semanal e quinzenal. Até a
+  PRM-72 valia o mês inteiro para todas, e uma recorrente semanal sumia da previsão e dos avisos assim que a
+  primeira semana era lançada. O lançador automático usa a mesma `mesmaOcorrencia` e confere também a origem.
+- **`DashboardResponseDTO.livreParaGastar` diz quanto ainda dá para gastar até o fim do mês**
+  (`LivreParaGastarService`), e só vem quando o período é exatamente o mês corrente: saldo do total, mais
+  receitas em aberto e recorrentes a receber, menos faturas que vencem de hoje até o fim do mês
+  (`valorRestante`, sem as `VENCIDA`, que o app trata como pagas), recorrentes sem lançamento, despesas em
+  aberto em conta (inclusive as atrasadas) e transferências para fora do total. Pagar uma fatura do mês não
+  muda o valor. O gasto variável não entra, então o número não é o "resto do mês" da previsão. Recorrente no
+  crédito só desconta se a fatura dela vence no mês, e cartão pago por conta fora do total fica de fora.
+  `porDia` arredonda para baixo e é omitido quando não sobra nada; `proximasFaturas` é só informação.
+- **O que a previsão e o livre para gastar leem igual mora no `MovimentosPrevistosService`**: o que pesa no
+  total, os lançamentos em aberto do mês e as recorrentes que ainda vão cair. A previsão conta a partir de
+  amanhã; o livre para gastar, a partir de hoje.
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela

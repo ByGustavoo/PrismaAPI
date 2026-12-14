@@ -35,6 +35,11 @@ public record PeriodoDashboard(
         return resolver(dataInicial.minusMonths(meses), dataFinal.minusMonths(meses), hoje);
     }
 
+    public boolean mesCorrente() {
+        var mesAtual = YearMonth.from(hoje);
+        return dataInicial.equals(mesAtual) && dataFinal.equals(mesAtual);
+    }
+
     private int quantidadeDeMeses() {
         return (int) ChronoUnit.MONTHS.between(dataInicial, dataFinal) + 1;
     }

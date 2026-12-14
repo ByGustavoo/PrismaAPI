@@ -108,7 +108,7 @@ interface `<Recurso>Docs`.
 | `/categorias` | 1 | Catálogo fixo de categorias de receita e despesa |
 | `/compras-parceladas` | 6 | Compras no cartão e pagamento antecipado de parcela |
 | `/contas` | 5 | Contas e origens dos lançamentos |
-| `/dashboard` | 1 | Resumo do período: saldo, patrimônio, fluxo e categorias |
+| `/dashboard` | 1 | Resumo do período: saldo, patrimônio, livre para gastar, fluxo e categorias |
 | `/faturas` | 4 | Faturas calculadas, detalhe e pagamento |
 | `/investimentos` | 12 | Carteira, extrato, aportes, resgates, saldos e ações por quantidade |
 | `/lancamentos` | 5 | Receitas, despesas e transferências, com listagem paginada |
