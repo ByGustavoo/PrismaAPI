@@ -36,12 +36,16 @@ public interface PrevisaoDocs {
                     Parte do saldo total de hoje e projeta mês a mês, a partir do mês que vem, a receita, \
                     as despesas e o saldo no fim de cada mês, apontando o mês de menor saldo.
 
-                    A receita é a média dos três meses fechados. As despesas recorrentes entram no mês \
-                    exato em que vencem e as parcelas no mês da fatura em que caem. O gasto variável é a \
-                    média de despesa dos três meses fechados menos as recorrentes médias do mesmo período, \
-                    nunca negativo. As parcelas não são descontadas: elas não são lançamentos e nunca \
-                    entram nessa média.""")
+                    A receita é a média dos três meses fechados; no resto do mês corrente, são as receitas \
+                    em aberto e as recorrentes que ainda vão cair. O gasto variável é a média de despesa \
+                    dos três meses fechados menos as recorrentes médias do mesmo período, nunca negativo.
+
+                    Tudo o que é do cartão de crédito sai do saldo no vencimento da fatura. Em comprasCartao \
+                    estão as compras já feitas ou agendadas com a fatura em aberto e o gasto variável \
+                    esperado em cada cartão; variavel traz só o das contas. A recorrente no cartão segue a \
+                    mesma regra, e as demais entram no mês exato em que vencem. As parcelas entram no mês \
+                    em que a fatura delas vence.""")
     ResponseEntity<PrevisaoDTO> buscarPrevisao(
-            @Parameter(description = "Quantidade de meses projetados, de 1 a 24; sem ele, 6", example = "6")
+            @Parameter(description = "Quantidade de meses projetados, de 1 a 36; sem ele, 6", example = "6")
             @RequestParam(required = false) Integer meses);
 }

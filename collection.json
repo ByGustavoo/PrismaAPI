@@ -1941,6 +1941,49 @@
             ]
         },
         {
+            "name": "Simulações",
+            "item": [
+                {
+                    "name": "Buscar simulação de compra",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/simulacoes/compra?valorAVista=3600.00&saldoMinimo=1000.00",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "simulacoes",
+                                "compra"
+                            ],
+                            "query": [
+                                {
+                                    "key": "valorAVista",
+                                    "value": "3600.00"
+                                },
+                                {
+                                    "key": "saldoMinimo",
+                                    "value": "1000.00"
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Relatórios",
             "item": [
                 {

@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-public record DespesasLancadasPorMes(
+public record RecorrentesLancadasPorMes(
 
         Map<YearMonth, Set<UUID>> recorrentes,
 
@@ -21,12 +21,12 @@ public record DespesasLancadasPorMes(
 
 ) {
 
-    public static DespesasLancadasPorMes de(Collection<Lancamento> lancamentos) {
+    public static RecorrentesLancadasPorMes de(TipoLancamento tipo, Collection<Lancamento> lancamentos) {
         var recorrentes = new HashMap<YearMonth, Set<UUID>>();
         var descricoes = new HashMap<YearMonth, Set<String>>();
 
         lancamentos.stream()
-                .filter(lancamento -> lancamento.getTipo() == TipoLancamento.DESPESA)
+                .filter(lancamento -> lancamento.getTipo() == tipo)
                 .forEach(lancamento -> {
                     var mes = YearMonth.from(lancamento.getData());
 
@@ -37,7 +37,7 @@ public record DespesasLancadasPorMes(
                     }
                 });
 
-        return new DespesasLancadasPorMes(recorrentes, descricoes);
+        return new RecorrentesLancadasPorMes(recorrentes, descricoes);
     }
 
     public boolean contem(Recorrente recorrente, YearMonth mes) {

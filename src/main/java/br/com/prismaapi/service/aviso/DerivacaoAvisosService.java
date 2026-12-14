@@ -8,12 +8,13 @@ import br.com.prismaapi.enums.SituacaoOrcamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoAviso;
 import br.com.prismaapi.enums.TipoCartao;
+import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.aviso.AvisoDTO;
 import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaCartaoDTO;
 import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoDTO;
-import br.com.prismaapi.model.dto.recorrente.DespesasLancadasPorMes;
+import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadasPorMes;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -63,6 +64,7 @@ public class DerivacaoAvisosService {
     private final PreferenciasAvisosService preferenciasAvisosService;
     private static final BigDecimal LIMITE_CRITICO = new BigDecimal("0.9");
     private static final DateTimeFormatter NOME_DO_MES = DateTimeFormatter.ofPattern("MMMM", TextoUtil.PT_BR);
+    private static final String PREFIXO_REAIS = "R$ ";
 
     @Cacheable("avisos")
     @Transactional(readOnly = true)
@@ -135,7 +137,7 @@ public class DerivacaoAvisosService {
 
     private List<AvisoDTO> recorrentesVencendo(LocalDate hoje, PreferenciasAvisosDTO preferencias) {
         var limite = hoje.plusDays(preferencias.diasAntecedencia());
-        var lancadas = DespesasLancadasPorMes.de(lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1), YearMonth.from(limite).atEndOfMonth()));
+        var lancadas = RecorrentesLancadasPorMes.de(TipoLancamento.DESPESA, lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1), YearMonth.from(limite).atEndOfMonth()));
 
         return recorrenteRepository.findBySituacao(SituacaoRecorrente.ATIVO)
                 .stream()
@@ -229,7 +231,7 @@ public class DerivacaoAvisosService {
                 "/cartoes");
     }
 
-    private Optional<AvisoDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, DespesasLancadasPorMes lancadas, LocalDate hoje) {
+    private Optional<AvisoDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, RecorrentesLancadasPorMes lancadas, LocalDate hoje) {
         if (lancadas.contem(despesa, YearMonth.from(vencimento))) return Optional.empty();
 
         return Optional.of(novo(
@@ -337,7 +339,7 @@ public class DerivacaoAvisosService {
         var formato = NumberFormat.getIntegerInstance(TextoUtil.PT_BR);
         formato.setRoundingMode(RoundingMode.HALF_UP);
 
-        return "R$ " + formato.format(valor);
+        return PREFIXO_REAIS + formato.format(valor);
     }
 
     private BigDecimal percentual(BigDecimal parte, BigDecimal total) {

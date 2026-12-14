@@ -20,6 +20,8 @@ public record MesPrevisaoDTO(
 
         BigDecimal parcelas,
 
+        BigDecimal comprasCartao,
+
         BigDecimal variavel,
 
         BigDecimal agendados,

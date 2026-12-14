@@ -72,9 +72,9 @@ src/test/resources/
   db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
-São 16 recursos sob `/v1`, com 64 endpoints no total: `avisos`, `cartoes`, `categorias`,
+São 17 recursos sob `/v1`, com 65 endpoints no total: `avisos`, `cartoes`, `categorias`,
 `compras-parceladas`, `contas`, `dashboard`, `faturas`, `investimentos`,
-`lancamentos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `sistema` e `telas`. O
+`lancamentos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
 esquema tem 16 tabelas, todas em `prisma`.
 
 ## Comandos
@@ -106,7 +106,7 @@ relatório HTML em `build/reports/jacoco`.
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
   produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas (a próxima é a `V1.3`), e a carga que depende dela vem num arquivo novo
+  arquivo das duas pastas (a última é a `V1.3`, da tela `SIMULACAO_COMPRA`), e a carga que depende dela vem num arquivo novo
   depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
   `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
   fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
@@ -382,19 +382,39 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `leituras_avisos` (uma consulta) a cada `GET` e não tem cache próprio. Por isso ler, adiar e devolver
   aos novos não limpam cache nenhum: marcar como lido não recalcula os avisos, nem obriga o próximo
   `GET` a recalculá-los. Quem muda os dados dos avisos continua limpando `avisos`.
-- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`DespesasLancadasPorMes`, em
+- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`RecorrentesLancadasPorMes`, em
   `model/dto/recorrente`), usada pelo aviso de recorrente e pela previsão: conta o lançamento ligado à
   recorrente e, entre os lançamentos sem recorrente, a mesma descrição normalizada. O lançador automático
   tem regra própria (mesma origem e tipo, janela de três dias para semanal e quinzenal).
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
-  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quatorze opções do enum
+  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quinze opções do enum
   `Tela` — Dashboard e Configurações não entram, porque nunca ficam ocultos. O `PUT` substitui a lista
   inteira (repetidas contam uma vez) e o `GET` devolve na ordem do enum, que é a ordem do menu; o cache é
   `telas-ocultas`. É só preferência de navegação: o servidor não esconde nada por causa dela. Quem tira
   do sino o aviso que leva a uma tela oculta é o frontend, pela `rota` do aviso — o `AvisoService` e o
   cache `avisos` não dependem das telas ocultas.
+- **Na previsão, tudo o que é do cartão de crédito sai do saldo no vencimento da fatura**
+  (`FaturaService.vencimentoDaCompra`). Até a PRM-71, a despesa lançada direto no crédito não saía em
+  lugar nenhum: ela nasce `PAGO`, não debita a conta e não é parcela, então uma compra fora do comum não
+  aparecia na previsão até a fatura ser paga. O `PrevisaoCartaoService` monta `comprasCartao` com duas
+  partes: as compras já feitas ou agendadas com a fatura em aberto (fatura `VENCIDA` fica de fora, porque
+  o app a trata como paga) e o gasto variável esperado, dia a dia, pela média de cada cartão ativo. Somar só
+  as faturas em aberto seria errado: a média do mês seguinte já conta as compras no cartão, e a previsão
+  ficaria uma fatura inteira abaixo do real. Por isso `variavel` traz só o gasto das contas, e os dois somados
+  nunca passam da média menos as recorrentes. A recorrente no crédito segue a mesma regra de data. O
+  `SaldoService` (dashboard e relatórios) não mudou: depois de hoje, ele ainda desconta a compra na data dela.
+- **O resto do mês soma as receitas recorrentes que ainda vão cair** e não têm lançamento no mês. Nos meses
+  cheios a receita continua vindo só da média, para o salário não contar duas vezes.
+- **`GET /v1/simulacoes/compra` simula uma compra sobre a previsão, sem gravar nada**
+  (`SimulacaoCompraService`). À vista o valor sai hoje; no cartão, cada parcela sai no vencimento da fatura
+  em que cai (`FaturaService.parcelasDaCompra`, a mesma conta do cadastro: simular e depois cadastrar dá o
+  mesmo saldo, no centavo). `NAO_CABE` é mês negativo ou limite estourado, `APERTADO` é mês abaixo de
+  `saldoMinimo`. `valorMaximo` é a maior compra que ainda seria `CABE`, e `cabeAPartirDe`, o primeiro dos seis
+  meses seguintes em que ela caberia. Sem `valorAVista`, a conta é a de uma compra de valor zero, e o
+  PrismaWeb a usa para mostrar quanto cabe antes de haver um preço. O horizonte da previsão foi a 36 meses para caber 24 parcelas mais
+  essa espera. A resposta usa o cache `previsao`, então tudo que limpa a previsão limpa a simulação.
 - `PrevisaoService` projeta o resto do mês corrente e os meses cheios a partir das médias dos três meses
   fechados, contando recorrentes para trás e para frente de `proximoVencimento`
   (`Frequencia.ocorrenciaAnterior`).
@@ -429,7 +449,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   receita só entra em conta ou em cartão de vale (`OrigemDeReceitaInvalidaException`, `422`). O resumo
   devolve `custoMensal` e `custoAnual` só das despesas e `receitaMensal` das receitas;
   `vencendoEmBreve`, o aviso `RECORRENTE_VENCENDO` e a previsão olham só despesas — a previsão projeta a
-  receita pela média dos meses fechados, e somar as recorrentes contaria o salário duas vezes.
+  receita dos meses cheios pela média dos fechados, e somar as recorrentes contaria o salário duas vezes.
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.

@@ -65,6 +65,23 @@ class FaturaServiceTest extends AbstractTest {
     }
 
     @Test
+    void vencimentoDaCompraTest() {
+        var cartao = buscar(cartaoRepository, registro -> registro.getNome().equals("Aurora Platinum"));
+
+        Assertions.assertEquals(LocalDate.of(2027, 1, 10), faturaService.vencimentoDaCompra(cartao, LocalDate.of(2027, 1, 3)));
+        Assertions.assertEquals(LocalDate.of(2027, 2, 10), faturaService.vencimentoDaCompra(cartao, LocalDate.of(2027, 1, 4)));
+    }
+
+    @Test
+    void parcelasDaCompraTest() {
+        var cartao = buscar(cartaoRepository, registro -> registro.getNome().equals("Aurora Platinum"));
+
+        var parcelas = Assertions.assertDoesNotThrow(() -> faturaService.parcelasDaCompra(cartao, new BigDecimal("100.00"), (short) 3, LocalDate.of(2027, 1, 4)));
+        Assertions.assertEquals(LocalDate.of(2027, 2, 10), parcelas.firstKey());
+        Assertions.assertEquals(new BigDecimal("33.34"), parcelas.lastEntry().getValue());
+    }
+
+    @Test
     void pagarParcelaTest() {
         var compra = compraEmAberto();
 

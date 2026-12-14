@@ -216,6 +216,21 @@ public class FaturaService {
         return parcelas;
     }
 
+    public LocalDate vencimentoDaCompra(Cartao cartao, LocalDate data) {
+        return temCicloDefinido(cartao) ? vencimento(cartao, mesDaFatura(cartao, data)) : data;
+    }
+
+    public NavigableMap<LocalDate, BigDecimal> parcelasDaCompra(Cartao cartao, BigDecimal valorTotal, Short quantidade, LocalDate dataCompra) {
+        var parcelas = new TreeMap<LocalDate, BigDecimal>();
+        var primeiroMes = mesDaFatura(cartao, dataCompra);
+
+        for (var indice = 0; indice < quantidade; indice++) {
+            parcelas.put(vencimento(cartao, primeiroMes.plusMonths(indice)), valorDaParcela(valorTotal, quantidade, indice));
+        }
+
+        return parcelas;
+    }
+
     private FaturaIdentificada identificar(String id) {
         var partes = FORMATO_DO_ID.matcher(id);
 
