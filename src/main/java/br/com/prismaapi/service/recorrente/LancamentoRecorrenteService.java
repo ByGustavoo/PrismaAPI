@@ -2,7 +2,6 @@ package br.com.prismaapi.service.recorrente;
 
 import br.com.prismaapi.config.cache.LimparCachesDeLancamento;
 import br.com.prismaapi.enums.FormaLancamento;
-import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoCartao;
@@ -23,8 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -132,7 +129,7 @@ public class LancamentoRecorrenteService {
         return existentes.stream()
                 .filter(lancamento -> lancamento.getTipo() == tipo)
                 .filter(lancamento -> mesmaOrigem(lancamento, conta, cartao))
-                .filter(lancamento -> mesmaOcorrencia(recorrente.getFrequencia(), lancamento.getData(), vencimento))
+                .filter(lancamento -> recorrente.getFrequencia().mesmaOcorrencia(lancamento.getData(), vencimento))
                 .anyMatch(lancamento -> lancamento.getRecorrente() != null
                         ? lancamento.getRecorrente().getId().equals(recorrente.getId())
                         : TextoUtil.normalizar(lancamento.getDescricao()).equals(descricao));
@@ -145,14 +142,6 @@ public class LancamentoRecorrenteService {
     private boolean mesmaOrigem(Lancamento lancamento, Conta conta, Cartao cartao) {
         if (conta != null) return lancamento.getConta() != null && Objects.equals(lancamento.getConta().getId(), conta.getId());
         return lancamento.getCartao() != null && Objects.equals(lancamento.getCartao().getId(), cartao.getId());
-    }
-
-    private boolean mesmaOcorrencia(Frequencia frequencia, LocalDate data, LocalDate vencimento) {
-        if (frequencia == Frequencia.SEMANAL || frequencia == Frequencia.QUINZENAL) {
-            return Math.abs(ChronoUnit.DAYS.between(data, vencimento)) <= 3;
-        }
-
-        return YearMonth.from(data).equals(YearMonth.from(vencimento));
     }
 
     private Conta contaDoLancamento(Recorrente recorrente) {

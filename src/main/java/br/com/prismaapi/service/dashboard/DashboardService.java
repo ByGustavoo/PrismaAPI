@@ -47,6 +47,7 @@ public class DashboardService {
     private final LancamentoMapper lancamentoMapper;
     private final InvestimentoService investimentoService;
     private final LancamentoRepository lancamentoRepository;
+    private final LivreParaGastarService livreParaGastarService;
 
     @Cacheable("dashboard")
     @Transactional(readOnly = true)
@@ -84,6 +85,7 @@ public class DashboardService {
                 ValorUtil.dinheiro(patrimonio),
                 VariacaoResponseDTO.entre(patrimonio, patrimonioAnterior),
                 faturaService.faturaEmDestaque(periodo.dataFinal(), periodo.hoje()),
+                periodo.mesCorrente() ? livreParaGastarService.calcular(saldoAtual, periodo.hoje()) : null,
                 historicoSaldo(periodo, linhaDoSaldo),
                 fluxoCaixa(periodo, movimentosDaJanela),
                 gastoDiario(periodo, movimentosDaJanela),

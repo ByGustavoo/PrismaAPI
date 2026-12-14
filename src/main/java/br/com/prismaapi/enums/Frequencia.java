@@ -2,6 +2,9 @@ package br.com.prismaapi.enums;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 public enum Frequencia {
 
@@ -29,6 +32,27 @@ public enum Frequencia {
         }
 
         return ocorrencia;
+    }
+
+    public List<LocalDate> ocorrenciasEntre(LocalDate data, LocalDate inicio, LocalDate fim, int dia) {
+        var ocorrencias = new ArrayList<LocalDate>();
+
+        for (var anterior = ocorrenciaAnterior(data, dia); !anterior.isBefore(inicio); anterior = ocorrenciaAnterior(anterior, dia)) {
+            if (!anterior.isAfter(fim)) ocorrencias.add(anterior);
+        }
+
+        for (var proxima = data; !proxima.isAfter(fim); proxima = proximaOcorrencia(proxima, dia)) {
+            if (!proxima.isBefore(inicio)) ocorrencias.add(proxima);
+        }
+
+        return ocorrencias;
+    }
+
+    public boolean mesmaOcorrencia(LocalDate data, LocalDate vencimento) {
+        return switch (this) {
+            case SEMANAL, QUINZENAL -> Math.abs(ChronoUnit.DAYS.between(data, vencimento)) <= 3;
+            default -> YearMonth.from(data).equals(YearMonth.from(vencimento));
+        };
     }
 
     private LocalDate deslocar(LocalDate data, int sentido, int dia) {

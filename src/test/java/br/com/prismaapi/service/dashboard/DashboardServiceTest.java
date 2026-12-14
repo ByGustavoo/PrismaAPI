@@ -37,4 +37,16 @@ class DashboardServiceTest extends AbstractTest {
         Assertions.assertEquals(ValorUtil.dinheiro(carteira.valor()), dashboard.totalInvestido());
         Assertions.assertEquals(VariacaoResponseDTO.entre(carteira.valor(), carteira.aportado()), dashboard.variacaoInvestimentos());
     }
+
+    @Test
+    void resumirLivreParaGastarTest() {
+        var mesAtual = YearMonth.now();
+        var corrente = dashboardService.resumir(new DashboardRequestDTO(mesAtual, mesAtual));
+
+        Assertions.assertNotNull(corrente.livreParaGastar());
+        Assertions.assertNotNull(corrente.livreParaGastar().regra());
+        Assertions.assertEquals(corrente.saldoAtual(), corrente.livreParaGastar().saldoAtual());
+        Assertions.assertNull(dashboardService.resumir(new DashboardRequestDTO(mesAtual.minusMonths(1), mesAtual)).livreParaGastar());
+        Assertions.assertNull(dashboardService.resumir(new DashboardRequestDTO(mesAtual.minusMonths(1), mesAtual.minusMonths(1))).livreParaGastar());
+    }
 }

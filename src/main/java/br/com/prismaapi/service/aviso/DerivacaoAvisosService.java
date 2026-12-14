@@ -14,7 +14,7 @@ import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
 import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
 import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoResponseDTO;
-import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadasPorMes;
+import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadas;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -137,7 +137,7 @@ public class DerivacaoAvisosService {
 
     private List<AvisoResponseDTO> recorrentesVencendo(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         var limite = hoje.plusDays(preferencias.diasAntecedencia());
-        var lancadas = RecorrentesLancadasPorMes.de(TipoLancamento.DESPESA, lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1), YearMonth.from(limite).atEndOfMonth()));
+        var lancadas = RecorrentesLancadas.de(TipoLancamento.DESPESA, lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1).minusDays(3), YearMonth.from(limite).atEndOfMonth()));
 
         return recorrenteRepository.findBySituacao(SituacaoRecorrente.ATIVO)
                 .stream()
@@ -231,8 +231,8 @@ public class DerivacaoAvisosService {
                 "/cartoes");
     }
 
-    private Optional<AvisoResponseDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, RecorrentesLancadasPorMes lancadas, LocalDate hoje) {
-        if (lancadas.contem(despesa, YearMonth.from(vencimento))) return Optional.empty();
+    private Optional<AvisoResponseDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, RecorrentesLancadas lancadas, LocalDate hoje) {
+        if (lancadas.contem(despesa, vencimento)) return Optional.empty();
 
         return Optional.of(novo(
                 "aviso-recorrente-" + despesa.getId(),

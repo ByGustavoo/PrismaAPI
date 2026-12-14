@@ -72,10 +72,10 @@ src/test/resources/
   db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
-São 17 recursos sob `/v1`, com 65 endpoints no total: `avisos`, `cartoes`, `categorias`,
+São 18 recursos sob `/v1`, com 67 endpoints no total: `avisos`, `cartoes`, `categorias`,
 `compras-parceladas`, `contas`, `dashboard`, `faturas`, `investimentos`,
-`lancamentos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
-esquema tem 16 tabelas, todas em `prisma`.
+`lancamentos`, `limite-gastos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
+esquema tem 17 tabelas, todas em `prisma`.
 
 ## Comandos
 
@@ -106,7 +106,7 @@ relatório HTML em `build/reports/jacoco`.
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
   produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas (a última é a `V1.3`, da tela `SIMULACAO_COMPRA`), e a carga que depende dela vem num arquivo novo
+  arquivo das duas pastas (a última é a `V1.4`, do limite de gastos), e a carga que depende dela vem num arquivo novo
   depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
   `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
   fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
@@ -201,7 +201,7 @@ relatório HTML em `build/reports/jacoco`.
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
 - Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
-- **O `collection.json` cobre os 65 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
+- **O `collection.json` cobre os 67 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
   confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
   novo entram nele no mesmo trabalho
 - **Corpo que não é JSON responde `415`**, pelo `HttpMediaTypeNotSupportedException` do handler
@@ -415,10 +415,37 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `leituras_avisos` (uma consulta) a cada `GET` e não tem cache próprio. Por isso ler, adiar e devolver
   aos novos não limpam cache nenhum: marcar como lido não recalcula os avisos, nem obriga o próximo
   `GET` a recalculá-los. Quem muda os dados dos avisos continua limpando `avisos`.
-- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`RecorrentesLancadasPorMes`, em
-  `model/dto/recorrente`), usada pelo aviso de recorrente e pela previsão: conta o lançamento ligado à
-  recorrente e, entre os lançamentos sem recorrente, a mesma descrição normalizada. O lançador automático
-  tem regra própria (mesma origem e tipo, janela de três dias para semanal e quinzenal).
+- **"Esta ocorrência da recorrente já foi lançada?" tem uma regra só** (`RecorrentesLancadas`, em
+  `model/dto/recorrente`, com `Frequencia.mesmaOcorrencia`), usada pelo aviso de recorrente, pela previsão e
+  pelo livre para gastar: conta o lançamento ligado à recorrente e, entre os lançamentos sem recorrente, a
+  mesma descrição normalizada. Vale o mesmo mês, ou três dias de distância para semanal e quinzenal. Até a
+  PRM-72 valia o mês inteiro para todas, e uma recorrente semanal sumia da previsão e dos avisos assim que a
+  primeira semana era lançada. O lançador automático usa a mesma `mesmaOcorrencia` e confere também a origem.
+- **`DashboardResponseDTO.livreParaGastar` diz quanto ainda dá para gastar até o fim do mês**
+  (`LivreParaGastarService`), e só vem quando o período é exatamente o mês corrente. O dinheiro disponível é o
+  saldo do total, mais
+  receitas em aberto e recorrentes a receber, menos faturas que vencem de hoje até o fim do mês
+  (`valorRestante`, sem as `VENCIDA`, que o app trata como pagas), recorrentes sem lançamento, despesas em
+  aberto em conta (inclusive as atrasadas) e transferências para fora do total. Pagar uma fatura do mês não
+  muda o valor. O gasto variável não entra, então o número não é o "resto do mês" da previsão. Recorrente no
+  crédito só desconta se a fatura dela vence no mês, e cartão pago por conta fora do total fica de fora.
+  `porDia` arredonda para baixo e é omitido quando não sobra nada; `proximasFaturas` é só informação.
+- **O livre para gastar segue o limite de gastos, e não o saldo** (`LimiteGastoService`, `limites_gastos`,
+  `GET` e `PUT /limite-gastos`, pedido do usuário: contar o saldo inteiro incentivava a gastar a reserva). São
+  duas regras, cada uma com o seu interruptor e percentual: `RENDA` (até 80% da renda do mês) e `COSTUME` (10%
+  menos que a média de gasto dos três meses fechados). Com as duas ligadas vale a menor, e as duas nascem
+  ligadas, sem linha no banco (`padrao()`). `valor` é o limite menos `gastoFeito` e `gastoPrevisto`, mas nunca
+  passa do dinheiro disponível (saldo mais receitas menos comprometido): quando esse é menor, ou quando não há
+  limite, `regra` vem `SALDO`.
+- **`GastosDoMesService` conta o gasto pela data da compra, e não pelo pagamento**: despesa lançada no crédito
+  entra no dia dela, e a compra parcelada entra com uma parcela por mês a partir do mês de `data_compra`. A
+  despesa gerada pelo pagamento de parcela fica de fora, para não contar duas vezes, e transferência (aporte)
+  não é gasto. O costume inclui as parcelas, então a média é maior que a `despesaMedia` da previsão, que não as
+  conta. Mês sem receita usa a média das receitas, e a média ignora os meses antes do primeiro com movimento,
+  para quem começou agora não ganhar um limite pequeno demais.
+- **O que a previsão e o livre para gastar leem igual mora no `MovimentosPrevistosService`**: o que pesa no
+  total, os lançamentos em aberto do mês e as recorrentes que ainda vão cair. A previsão conta a partir de
+  amanhã; o livre para gastar, a partir de hoje.
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela

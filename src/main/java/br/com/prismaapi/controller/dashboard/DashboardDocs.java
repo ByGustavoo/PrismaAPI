@@ -42,6 +42,11 @@ public interface DashboardDocs {
                     sozinho não desenha linha nenhuma.
 
                     O patrimônio é o saldo do total somado ao valor da carteira de investimentos no \
-                    mesmo corte, e a variação dele compara com o corte da janela anterior.""")
+                    mesmo corte, e a variação dele compara com o corte da janela anterior.
+
+                    Quando o período é o mês corrente, `livreParaGastar` diz quanto ainda dá para gastar até \
+                    o fim dele: o saldo de hoje mais o que falta receber, menos as faturas que vencem no \
+                    mês, as recorrentes sem lançamento, o que está agendado ou pendente em conta e os \
+                    aportes. O gasto variável da previsão fica de fora, porque é ele que sai desse valor.""")
     ResponseEntity<DashboardResponseDTO> buscarResumo(@ParameterObject DashboardRequestDTO dashboardRequestDTO);
 }

@@ -98,7 +98,7 @@ fica em `http://localhost:9017/PrismaAPI/swagger-ui.html`.
 
 ## 🔌 API
 
-São 17 recursos sob `/PrismaAPI/v1`, com 65 endpoints. Cada um é documentado no Swagger pela
+São 18 recursos sob `/PrismaAPI/v1`, com 67 endpoints. Cada um é documentado no Swagger pela
 interface `<Recurso>Docs`.
 
 | Recurso | Endpoints | O que faz |
@@ -108,10 +108,11 @@ interface `<Recurso>Docs`.
 | `/categorias` | 1 | Catálogo fixo de categorias de receita e despesa |
 | `/compras-parceladas` | 6 | Compras no cartão e pagamento antecipado de parcela |
 | `/contas` | 5 | Contas e origens dos lançamentos |
-| `/dashboard` | 1 | Resumo do período: saldo, patrimônio, fluxo e categorias |
+| `/dashboard` | 1 | Resumo do período: saldo, patrimônio, livre para gastar, fluxo e categorias |
 | `/faturas` | 4 | Faturas calculadas, detalhe e pagamento |
 | `/investimentos` | 12 | Carteira, extrato, aportes, resgates, saldos e ações por quantidade |
 | `/lancamentos` | 5 | Receitas, despesas e transferências, com listagem paginada |
+| `/limite-gastos` | 2 | Limite de gastos do mês, por parte da renda ou abaixo do costume |
 | `/metas` | 5 | Metas de compra e histórico de preços |
 | `/orcamentos` | 4 | Limite mensal por categoria e visão geral do mês |
 | `/previsao` | 1 | Projeção do resto do mês e dos meses seguintes |

@@ -144,6 +144,14 @@ class FaturaServiceTest extends AbstractTest {
         Assertions.assertNotNull(parcelas);
     }
 
+    @Test
+    void valorDaParcelaTest() {
+        var valorTotal = new BigDecimal("100.00");
+
+        Assertions.assertEquals(new BigDecimal("33.33"), faturaService.valorDaParcela(valorTotal, (short) 3, 0));
+        Assertions.assertEquals(new BigDecimal("33.34"), faturaService.valorDaParcela(valorTotal, (short) 3, 2));
+    }
+
     private String faturaEmAberto() {
         return compraEmAberto().getCartao().getId() + "-" + YearMonth.now();
     }

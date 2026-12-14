@@ -532,7 +532,7 @@ public class FaturaService {
         return data.isAfter(diaDoMes(mes, cartao.getDiaFechamento())) ? mes.plusMonths(1) : mes;
     }
 
-    private BigDecimal valorDaParcela(BigDecimal valorTotal, Short parcelas, long indice) {
+    public BigDecimal valorDaParcela(BigDecimal valorTotal, Short parcelas, long indice) {
         var base = valorTotal.divide(BigDecimal.valueOf(parcelas), 2, RoundingMode.DOWN);
 
         if (indice < parcelas - 1L) return base;
