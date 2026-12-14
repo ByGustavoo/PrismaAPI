@@ -131,6 +131,16 @@ class LancamentoRepositoryTest extends AbstractTest {
     }
 
     @Test
+    void buscarPagosForaDoCartaoEntreTest() {
+        Assertions.assertDoesNotThrow(() -> lancamentoRepository.buscarPagosForaDoCartaoEntre(LocalDate.now().minusMonths(1), LocalDate.now()));
+    }
+
+    @Test
+    void buscarPagosNaFaturaEntreTest() {
+        Assertions.assertDoesNotThrow(() -> lancamentoRepository.buscarPagosNaFaturaEntre(LocalDate.now().minusMonths(1), LocalDate.now()));
+    }
+
+    @Test
     void buscarComOrigemEntreTest() {
         Assertions.assertDoesNotThrow(() -> lancamentoRepository.buscarComOrigemEntre(LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(6)));
     }

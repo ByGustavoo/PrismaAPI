@@ -5,6 +5,7 @@ import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadas;
+import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
@@ -45,12 +46,18 @@ public class MovimentosPrevistosService {
                 .toList();
     }
 
+    public List<Recorrente> receitasDoTotal(List<Recorrente> recorrentes) {
+        return recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.RECEITA))
+                .filter(receita -> pesaNoTotal(receita.getConta()))
+                .toList();
+    }
+
     public BigDecimal receitasAReceber(List<Recorrente> recorrentes, List<Lancamento> lancamentos, LocalDate inicio, LocalDate fim) {
         var lancadas = RecorrentesLancadas.de(TipoLancamento.RECEITA, lancamentos);
 
-        return ValorUtil.somar(recorrentes.stream()
-                .filter(recorrente -> ativa(recorrente, TipoRecorrente.RECEITA))
-                .filter(receita -> pesaNoTotal(receita.getConta()))
+        return ValorUtil.somar(receitasDoTotal(recorrentes)
+                .stream()
                 .flatMap(receita -> aLancar(receita, lancadas, inicio, fim).stream().map(_ -> receita.getValor())));
     }
 
@@ -88,7 +95,11 @@ public class MovimentosPrevistosService {
         return conta != null && conta.getSituacao() == Situacao.ATIVO && Boolean.TRUE.equals(conta.getIncluirNoTotal());
     }
 
-    private List<LocalDate> aLancar(Recorrente recorrente, RecorrentesLancadas lancadas, LocalDate inicio, LocalDate fim) {
+    public boolean pagoPeloTotal(Cartao cartao) {
+        return cartao.getConta() == null || pesaNoTotal(cartao.getConta());
+    }
+
+    public List<LocalDate> aLancar(Recorrente recorrente, RecorrentesLancadas lancadas, LocalDate inicio, LocalDate fim) {
         return recorrente.getFrequencia()
                 .ocorrenciasEntre(recorrente.getProximoVencimento(), inicio, fim, recorrente.getDiaVencimento())
                 .stream()

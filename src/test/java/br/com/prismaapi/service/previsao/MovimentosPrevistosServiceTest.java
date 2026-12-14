@@ -2,7 +2,9 @@ package br.com.prismaapi.service.previsao;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.TipoLancamento;
+import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadas;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
+import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
@@ -21,6 +23,9 @@ class MovimentosPrevistosServiceTest extends AbstractTest {
 
     @Autowired
     private ContaRepository contaRepository;
+
+    @Autowired
+    private CartaoRepository cartaoRepository;
 
     @Autowired
     private LancamentoRepository lancamentoRepository;
@@ -42,6 +47,27 @@ class MovimentosPrevistosServiceTest extends AbstractTest {
         var despesas = Assertions.assertDoesNotThrow(() -> movimentosPrevistosService.despesasDoTotal(recorrenteRepository.buscarComOrigemECategoria()));
         Assertions.assertTrue(despesas.stream().anyMatch(despesa -> despesa.getDescricao().equals("Aluguel")));
         Assertions.assertTrue(despesas.stream().noneMatch(despesa -> despesa.getDescricao().equals("Salário mensal")));
+    }
+
+    @Test
+    void receitasDoTotalTest() {
+        var receitas = Assertions.assertDoesNotThrow(() -> movimentosPrevistosService.receitasDoTotal(recorrenteRepository.buscarComOrigemECategoria()));
+        Assertions.assertTrue(receitas.stream().anyMatch(receita -> receita.getDescricao().equals("Salário mensal")));
+        Assertions.assertTrue(receitas.stream().noneMatch(receita -> receita.getDescricao().equals("Aluguel")));
+    }
+
+    @Test
+    void aLancarTest() {
+        var inicio = YearMonth.now().plusMonths(1).atDay(1);
+        var aluguel = buscar(recorrenteRepository, recorrente -> recorrente.getDescricao().equals("Aluguel"));
+        var lancadas = RecorrentesLancadas.de(TipoLancamento.DESPESA, List.of());
+
+        Assertions.assertEquals(1, movimentosPrevistosService.aLancar(aluguel, lancadas, inicio, YearMonth.from(inicio).atEndOfMonth()).size());
+    }
+
+    @Test
+    void pagoPeloTotalTest() {
+        Assertions.assertTrue(movimentosPrevistosService.pagoPeloTotal(buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Platinum"))));
     }
 
     @Test

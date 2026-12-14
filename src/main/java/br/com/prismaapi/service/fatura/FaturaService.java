@@ -236,6 +236,24 @@ public class FaturaService {
         return parcelas;
     }
 
+    public String idDaFatura(Cartao cartao, YearMonth mes) {
+        return "%s-%s".formatted(cartao.getId(), mes);
+    }
+
+    public YearMonth mesDaFatura(Cartao cartao, LocalDate data) {
+        var mes = YearMonth.from(data);
+        return data.isAfter(diaDoMes(mes, cartao.getDiaFechamento())) ? mes.plusMonths(1) : mes;
+    }
+
+    public LocalDate vencimento(Cartao cartao, YearMonth mes) {
+        var mesDoVencimento = cartao.getDiaVencimento() > cartao.getDiaFechamento() ? mes : mes.plusMonths(1);
+        return diaDoMes(mesDoVencimento, cartao.getDiaVencimento());
+    }
+
+    public boolean deCreditoComCiclo(Cartao cartao) {
+        return cartao.getTipo() == TipoCartao.CREDITO && temCicloDefinido(cartao);
+    }
+
     private FaturaIdentificada identificar(String id) {
         var partes = FORMATO_DO_ID.matcher(id);
 
@@ -390,7 +408,7 @@ public class FaturaService {
         var valorPago = ValorUtil.dinheiro(pago);
 
         return new FaturaCartaoResponseDTO(
-                "%s-%s".formatted(cartao.getId(), mes),
+                idDaFatura(cartao, mes),
                 cartao.getId(),
                 cartao.getNome(),
                 mes.toString(),
@@ -527,11 +545,6 @@ public class FaturaService {
         return (int) YearMonth.from(primeiroMes).until(mes, ChronoUnit.MONTHS) + 1;
     }
 
-    private YearMonth mesDaFatura(Cartao cartao, LocalDate data) {
-        var mes = YearMonth.from(data);
-        return data.isAfter(diaDoMes(mes, cartao.getDiaFechamento())) ? mes.plusMonths(1) : mes;
-    }
-
     public BigDecimal valorDaParcela(BigDecimal valorTotal, Short parcelas, long indice) {
         var base = valorTotal.divide(BigDecimal.valueOf(parcelas), 2, RoundingMode.DOWN);
 
@@ -577,17 +590,8 @@ public class FaturaService {
         return diaDoMes(mes.minusMonths(1), cartao.getDiaFechamento()).plusDays(1);
     }
 
-    private LocalDate vencimento(Cartao cartao, YearMonth mes) {
-        var mesDoVencimento = cartao.getDiaVencimento() > cartao.getDiaFechamento() ? mes : mes.plusMonths(1);
-        return diaDoMes(mesDoVencimento, cartao.getDiaVencimento());
-    }
-
     private LocalDate diaDoMes(YearMonth mes, Short dia) {
         return mes.atDay(Math.min(dia, mes.lengthOfMonth()));
-    }
-
-    private boolean deCreditoComCiclo(Cartao cartao) {
-        return cartao.getTipo() == TipoCartao.CREDITO && temCicloDefinido(cartao);
     }
 
     private boolean temCicloDefinido(Cartao cartao) {

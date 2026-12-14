@@ -152,6 +152,31 @@ class FaturaServiceTest extends AbstractTest {
         Assertions.assertEquals(new BigDecimal("33.34"), faturaService.valorDaParcela(valorTotal, (short) 3, 2));
     }
 
+    @Test
+    void idDaFaturaTest() {
+        var cartao = compraEmAberto().getCartao();
+        Assertions.assertEquals(cartao.getId() + "-2026-12", faturaService.idDaFatura(cartao, YearMonth.of(2026, 12)));
+    }
+
+    @Test
+    void mesDaFaturaTest() {
+        var cartao = compraEmAberto().getCartao();
+
+        Assertions.assertEquals(YearMonth.of(2026, 12), faturaService.mesDaFatura(cartao, LocalDate.of(2026, 12, 3)));
+        Assertions.assertEquals(YearMonth.of(2027, 1), faturaService.mesDaFatura(cartao, LocalDate.of(2026, 12, 4)));
+    }
+
+    @Test
+    void vencimentoTest() {
+        Assertions.assertEquals(LocalDate.of(2026, 12, 10), faturaService.vencimento(compraEmAberto().getCartao(), YearMonth.of(2026, 12)));
+    }
+
+    @Test
+    void deCreditoComCicloTest() {
+        Assertions.assertTrue(faturaService.deCreditoComCiclo(compraEmAberto().getCartao()));
+        Assertions.assertFalse(faturaService.deCreditoComCiclo(buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Débito"))));
+    }
+
     private String faturaEmAberto() {
         return compraEmAberto().getCartao().getId() + "-" + YearMonth.now();
     }

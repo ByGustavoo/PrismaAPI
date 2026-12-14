@@ -6,7 +6,6 @@ import br.com.prismaapi.model.dto.dashboard.livre.LivreParaGastarResponseDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
 import br.com.prismaapi.model.dto.limitegasto.GastosDoMes;
 import br.com.prismaapi.model.dto.limitegasto.LimiteDoMes;
-import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
@@ -105,7 +104,7 @@ public class LivreParaGastarService {
     private List<FaturaCartaoResponseDTO> faturasDoTotal(LocalDate hoje) {
         var cartoes = cartaoRepository.buscarComConta()
                 .stream()
-                .filter(this::pagoPeloTotal)
+                .filter(movimentosPrevistosService::pagoPeloTotal)
                 .toList();
 
         return faturaService.faturasRecentes(cartoes, hoje)
@@ -117,7 +116,7 @@ public class LivreParaGastarService {
     private BigDecimal recorrentesAPagar(List<Recorrente> recorrentes, List<Lancamento> lancamentos, LocalDate hoje, LocalDate fim) {
         var despesas = movimentosPrevistosService.despesasDoTotal(recorrentes)
                 .stream()
-                .filter(despesa -> despesa.getCartao() == null || pagoPeloTotal(despesa.getCartao()))
+                .filter(despesa -> despesa.getCartao() == null || movimentosPrevistosService.pagoPeloTotal(despesa.getCartao()))
                 .toList();
 
         return ValorUtil.somar(movimentosPrevistosService.despesasPorSaida(despesas, lancamentos, hoje, fim)
@@ -136,9 +135,5 @@ public class LivreParaGastarService {
         return ValorUtil.somarEmReais(lancamentos.stream()
                 .filter(criterio)
                 .map(Lancamento::getValor));
-    }
-
-    private boolean pagoPeloTotal(Cartao cartao) {
-        return cartao.getConta() == null || movimentosPrevistosService.pesaNoTotal(cartao.getConta());
     }
 }

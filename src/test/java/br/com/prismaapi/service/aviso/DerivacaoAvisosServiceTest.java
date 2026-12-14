@@ -1,15 +1,34 @@
 package br.com.prismaapi.service.aviso;
 
 import br.com.prismaapi.config.AbstractTest;
+import br.com.prismaapi.enums.FormaLancamento;
+import br.com.prismaapi.enums.SituacaoLancamento;
+import br.com.prismaapi.enums.TipoAviso;
+import br.com.prismaapi.enums.TipoLancamento;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.repository.categoria.CategoriaRepository;
+import br.com.prismaapi.repository.conta.ContaRepository;
+import br.com.prismaapi.service.lancamento.LancamentoService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 
 @SpringBootTest
 class DerivacaoAvisosServiceTest extends AbstractTest {
+
+    @Autowired
+    private ContaRepository contaRepository;
+
+    @Autowired
+    private LancamentoService lancamentoService;
+
+    @Autowired
+    private CategoriaRepository categoriaRepository;
 
     @Autowired
     private DerivacaoAvisosService derivacaoAvisosService;
@@ -18,6 +37,33 @@ class DerivacaoAvisosServiceTest extends AbstractTest {
     void derivarTest() {
         var avisos = Assertions.assertDoesNotThrow(() -> derivacaoAvisosService.derivar(LocalDate.now()));
         Assertions.assertNotNull(avisos);
+    }
+
+    @Test
+    void derivarDiaNegativoTest() {
+        var vencimento = YearMonth.now().atEndOfMonth();
+
+        lancamentoService.salvar(new LancamentoRequestDTO(
+                "Reforma",
+                new BigDecimal("900000.00"),
+                TipoLancamento.DESPESA,
+                SituacaoLancamento.AGENDADO,
+                FormaLancamento.PIX,
+                vencimento,
+                buscar(categoriaRepository, categoria -> categoria.getNome().equals("Compras")).getId(),
+                buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId(),
+                null,
+                null,
+                null));
+
+        var avisos = derivacaoAvisosService.derivar(LocalDate.now())
+                .stream()
+                .filter(aviso -> aviso.tipo() == TipoAviso.DIA_NEGATIVO_PREVISTO)
+                .toList();
+
+        Assertions.assertEquals(1, avisos.size());
+        Assertions.assertEquals(vencimento, avisos.getFirst().data());
+        Assertions.assertEquals("/planejamento/agenda?dia=" + vencimento, avisos.getFirst().rota());
     }
 
     @Test
