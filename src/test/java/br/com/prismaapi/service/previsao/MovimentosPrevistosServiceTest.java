@@ -58,6 +58,19 @@ class MovimentosPrevistosServiceTest extends AbstractTest {
     }
 
     @Test
+    void despesasALancarTest() {
+        var aluguel = recorrenteRepository.buscarComOrigemECategoria()
+                .stream()
+                .filter(recorrente -> recorrente.getDescricao().equals("Aluguel"))
+                .toList();
+
+        var inicio = YearMonth.now().plusMonths(1).atDay(1);
+        var aLancar = movimentosPrevistosService.despesasALancar(aluguel, List.of(), inicio, YearMonth.from(inicio).atEndOfMonth());
+
+        Assertions.assertEquals(0, aluguel.getFirst().getValor().compareTo(aLancar));
+    }
+
+    @Test
     void despesasPorSaidaTest() {
         var aluguel = recorrenteRepository.buscarComOrigemECategoria()
                 .stream()

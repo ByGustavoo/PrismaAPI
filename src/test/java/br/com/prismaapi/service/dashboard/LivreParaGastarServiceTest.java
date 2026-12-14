@@ -3,17 +3,20 @@ package br.com.prismaapi.service.dashboard;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.FormaLancamento;
 import br.com.prismaapi.enums.Frequencia;
+import br.com.prismaapi.enums.RegraDoLimite;
 import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.dto.limitegasto.LimiteGastoRequestDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.service.lancamento.LancamentoService;
+import br.com.prismaapi.service.limitegasto.LimiteGastoService;
 import br.com.prismaapi.service.recorrente.RecorrenteService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -44,6 +47,9 @@ class LivreParaGastarServiceTest extends AbstractTest {
     private RecorrenteService recorrenteService;
 
     @Autowired
+    private LimiteGastoService limiteGastoService;
+
+    @Autowired
     private CategoriaRepository categoriaRepository;
 
     @Autowired
@@ -51,17 +57,41 @@ class LivreParaGastarServiceTest extends AbstractTest {
 
     @Test
     void calcularTest() {
+        var livre = Assertions.assertDoesNotThrow(() -> livreParaGastarService.calcular(new BigDecimal("500000.00"), LocalDate.now()));
+
+        Assertions.assertNotEquals(RegraDoLimite.SALDO, livre.regra());
+        Assertions.assertEquals(livre.limite().subtract(livre.gastoFeito()).subtract(livre.gastoPrevisto()), livre.valor());
+    }
+
+    @Test
+    void calcularComPoucoDinheiroTest() {
+        limiteGastoService.atualizar(new LimiteGastoRequestDTO(true, 100, false, 0));
+
+        var livre = livreParaGastarService.calcular(new BigDecimal("-500000.00"), LocalDate.now());
+
+        Assertions.assertNotNull(livre.limite());
+        Assertions.assertEquals(RegraDoLimite.SALDO, livre.regra());
+        Assertions.assertEquals(livre.saldoAtual().add(livre.receitas()).subtract(livre.comprometido()), livre.valor());
+    }
+
+    @Test
+    void calcularSemLimiteTest() {
+        desligarLimite();
+
         var livre = Assertions.assertDoesNotThrow(() -> livreParaGastarService.calcular(saldoDoTotal(), LocalDate.now()));
         Assertions.assertNotNull(livre);
 
         var partes = livre.faturas().add(livre.recorrentes()).add(livre.agendados()).add(livre.aportes());
 
+        Assertions.assertNull(livre.limite());
         Assertions.assertEquals(partes, livre.comprometido());
         Assertions.assertEquals(livre.saldoAtual().add(livre.receitas()).subtract(partes), livre.valor());
     }
 
     @Test
     void calcularNoUltimoDiaDoMesTest() {
+        desligarLimite();
+
         var livre = livreParaGastarService.calcular(new BigDecimal("500000.00"), YearMonth.now().atEndOfMonth());
 
         Assertions.assertEquals(1, livre.diasRestantes());
@@ -78,6 +108,8 @@ class LivreParaGastarServiceTest extends AbstractTest {
 
     @Test
     void calcularComFaturaPagaTest() {
+        desligarLimite();
+
         var primeiroDia = YearMonth.now().atDay(1);
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Platinum")).getId();
         var antes = livreParaGastarService.calcular(saldoDoTotal(), primeiroDia);
@@ -125,6 +157,10 @@ class LivreParaGastarServiceTest extends AbstractTest {
         var depois = livreParaGastarService.calcular(saldoDoTotal(), primeiroDia).recorrentes();
 
         Assertions.assertEquals(antes.add(valor.multiply(BigDecimal.valueOf(semanasRestantes))), depois);
+    }
+
+    private void desligarLimite() {
+        limiteGastoService.atualizar(new LimiteGastoRequestDTO(false, 80, false, 10));
     }
 
     private void salvarDespesa(String descricao, BigDecimal valor, LocalDate data) {

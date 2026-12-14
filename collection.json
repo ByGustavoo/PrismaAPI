@@ -2449,6 +2449,79 @@
             ]
         },
         {
+            "name": "Limite de gastos",
+            "item": [
+                {
+                    "name": "Buscar limite de gastos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/limite-gastos",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "limite-gastos"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Atualizar limite de gastos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/limite-gastos",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "limite-gastos"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"rendaAtiva\": true,\n    \"percentualRenda\": 80,\n    \"costumeAtivo\": true,\n    \"percentualCostume\": 10\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Dashboard",
             "item": [
                 {

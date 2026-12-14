@@ -44,6 +44,7 @@ class DashboardServiceTest extends AbstractTest {
         var corrente = dashboardService.resumir(new DashboardRequestDTO(mesAtual, mesAtual));
 
         Assertions.assertNotNull(corrente.livreParaGastar());
+        Assertions.assertNotNull(corrente.livreParaGastar().regra());
         Assertions.assertEquals(corrente.saldoAtual(), corrente.livreParaGastar().saldoAtual());
         Assertions.assertNull(dashboardService.resumir(new DashboardRequestDTO(mesAtual.minusMonths(1), mesAtual)).livreParaGastar());
         Assertions.assertNull(dashboardService.resumir(new DashboardRequestDTO(mesAtual.minusMonths(1), mesAtual.minusMonths(1))).livreParaGastar());

@@ -1,8 +1,11 @@
 package br.com.prismaapi.service.dashboard;
 
+import br.com.prismaapi.enums.RegraDoLimite;
 import br.com.prismaapi.enums.SituacaoFatura;
 import br.com.prismaapi.model.dto.dashboard.livre.LivreParaGastarResponseDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
+import br.com.prismaapi.model.dto.limitegasto.GastosDoMes;
+import br.com.prismaapi.model.dto.limitegasto.LimiteDoMes;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
@@ -10,6 +13,8 @@ import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.service.fatura.FaturaService;
+import br.com.prismaapi.service.limitegasto.GastosDoMesService;
+import br.com.prismaapi.service.limitegasto.LimiteGastoService;
 import br.com.prismaapi.service.previsao.MovimentosPrevistosService;
 import br.com.prismaapi.util.ValorUtil;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +35,8 @@ public class LivreParaGastarService {
 
     private final FaturaService faturaService;
     private final CartaoRepository cartaoRepository;
+    private final LimiteGastoService limiteGastoService;
+    private final GastosDoMesService gastosDoMesService;
     private final RecorrenteRepository recorrenteRepository;
     private final LancamentoRepository lancamentoRepository;
     private final MovimentosPrevistosService movimentosPrevistosService;
@@ -60,7 +67,11 @@ public class LivreParaGastarService {
 
     private LivreParaGastarResponseDTO montar(BigDecimal saldoAtual, BigDecimal receitas, BigDecimal faturas, BigDecimal recorrentes, BigDecimal agendados, BigDecimal aportes, BigDecimal proximasFaturas, LocalDate hoje, LocalDate fim) {
         var comprometido = ValorUtil.somarEmReais(Stream.of(faturas, recorrentes, agendados, aportes));
-        var valor = saldoAtual.add(receitas).subtract(comprometido);
+        var disponivel = saldoAtual.add(receitas).subtract(comprometido);
+        var gastos = gastosDoMesService.calcular(hoje);
+        var limite = limiteGastoService.doMes(gastos);
+        var limiteQueVale = limite.filter(doMes -> sobraDoLimite(doMes, gastos).compareTo(disponivel) <= 0);
+        var valor = limiteQueVale.map(doMes -> sobraDoLimite(doMes, gastos)).orElse(disponivel);
         var diasRestantes = fim.getDayOfMonth() - hoje.getDayOfMonth() + 1;
 
         return new LivreParaGastarResponseDTO(
@@ -68,6 +79,11 @@ public class LivreParaGastarService {
                 porDia(valor, diasRestantes),
                 diasRestantes,
                 fim,
+                limiteQueVale.map(LimiteDoMes::regra).orElse(RegraDoLimite.SALDO),
+                limite.map(LimiteDoMes::percentual).orElse(null),
+                limite.map(LimiteDoMes::valor).orElse(null),
+                gastos.feito(),
+                gastos.previsto(),
                 saldoAtual,
                 receitas,
                 comprometido,
@@ -76,6 +92,10 @@ public class LivreParaGastarService {
                 agendados,
                 aportes,
                 proximasFaturas);
+    }
+
+    private BigDecimal sobraDoLimite(LimiteDoMes limite, GastosDoMes gastos) {
+        return limite.valor().subtract(gastos.feito()).subtract(gastos.previsto());
     }
 
     private BigDecimal porDia(BigDecimal valor, int diasRestantes) {

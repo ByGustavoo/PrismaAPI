@@ -54,6 +54,14 @@ public class MovimentosPrevistosService {
                 .flatMap(receita -> aLancar(receita, lancadas, inicio, fim).stream().map(_ -> receita.getValor())));
     }
 
+    public BigDecimal despesasALancar(List<Recorrente> recorrentes, List<Lancamento> lancamentos, LocalDate inicio, LocalDate fim) {
+        var lancadas = RecorrentesLancadas.de(TipoLancamento.DESPESA, lancamentos);
+
+        return ValorUtil.somar(despesasDoTotal(recorrentes)
+                .stream()
+                .flatMap(despesa -> aLancar(despesa, lancadas, inicio, fim).stream().map(_ -> despesa.getValor())));
+    }
+
     public NavigableMap<LocalDate, BigDecimal> despesasPorSaida(List<Recorrente> despesas, List<Lancamento> lancamentos, LocalDate inicio, LocalDate fim) {
         var saidas = new TreeMap<LocalDate, BigDecimal>();
         var lancadas = RecorrentesLancadas.de(TipoLancamento.DESPESA, lancamentos);
