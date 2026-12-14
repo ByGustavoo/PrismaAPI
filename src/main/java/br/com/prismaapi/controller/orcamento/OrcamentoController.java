@@ -1,8 +1,8 @@
 package br.com.prismaapi.controller.orcamento;
 
-import br.com.prismaapi.model.dto.orcamento.OrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.SalvarOrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoRequestDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoResponseDTO;
 import br.com.prismaapi.service.orcamento.OrcamentoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,18 +21,18 @@ public class OrcamentoController implements OrcamentoDocs {
     private final OrcamentoService orcamentoService;
 
     @Override
-    public ResponseEntity<VisaoGeralOrcamentoDTO> buscarVisaoGeral(YearMonth mes) {
+    public ResponseEntity<VisaoGeralOrcamentoResponseDTO> buscarVisaoGeral(YearMonth mes) {
         return ResponseEntity.ok(orcamentoService.visaoGeral(mes));
     }
 
     @Override
-    public ResponseEntity<OrcamentoDTO> salvarOrcamento(SalvarOrcamentoDTO salvarOrcamentoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(orcamentoService.salvar(salvarOrcamentoDTO));
+    public ResponseEntity<OrcamentoResponseDTO> salvarOrcamento(OrcamentoRequestDTO orcamentoRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(orcamentoService.salvar(orcamentoRequestDTO));
     }
 
     @Override
-    public ResponseEntity<OrcamentoDTO> atualizarOrcamento(UUID id, SalvarOrcamentoDTO salvarOrcamentoDTO) {
-        return ResponseEntity.ok(orcamentoService.atualizar(id, salvarOrcamentoDTO));
+    public ResponseEntity<OrcamentoResponseDTO> atualizarOrcamento(UUID id, OrcamentoRequestDTO orcamentoRequestDTO) {
+        return ResponseEntity.ok(orcamentoService.atualizar(id, orcamentoRequestDTO));
     }
 
     @Override

@@ -1,7 +1,7 @@
 package br.com.prismaapi.service.aviso;
 
 import br.com.prismaapi.config.AbstractTest;
-import br.com.prismaapi.model.dto.aviso.AdiarAvisoDTO;
+import br.com.prismaapi.model.dto.aviso.AdiarAvisoRequestDTO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,10 +30,10 @@ class AvisoServiceTest extends AbstractTest {
     @Test
     void salvarAdiamentoTest() {
         var idAviso = avisoService.listar().getFirst().id();
-        var adiarAvisoDTO = new AdiarAvisoDTO(
+        var adiarAvisoRequestDTO = new AdiarAvisoRequestDTO(
                 3);
 
-        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.salvarAdiamento(idAviso, adiarAvisoDTO));
+        var aviso = Assertions.assertDoesNotThrow(() -> avisoService.salvarAdiamento(idAviso, adiarAvisoRequestDTO));
         Assertions.assertNotNull(aviso);
     }
 

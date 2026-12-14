@@ -1,7 +1,7 @@
 package br.com.prismaapi.controller.sistema;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.sistema.VersaoSistemaDTO;
+import br.com.prismaapi.model.dto.sistema.VersaoSistemaResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,5 +30,5 @@ public interface SistemaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<VersaoSistemaDTO> buscarVersao();
+    ResponseEntity<VersaoSistemaResponseDTO> buscarVersao();
 }

@@ -3,7 +3,7 @@ package br.com.prismaapi.service.conta;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoConta;
-import br.com.prismaapi.model.dto.conta.SalvarContaDTO;
+import br.com.prismaapi.model.dto.conta.ContaRequestDTO;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +36,7 @@ class ContaServiceTest extends AbstractTest {
 
     @Test
     void salvarTest() {
-        var salvarContaDTO = new SalvarContaDTO(
+        var contaRequestDTO = new ContaRequestDTO(
                 "Conta investimento",
                 "Banco Horizonte",
                 TipoConta.CORRENTE,
@@ -44,7 +44,7 @@ class ContaServiceTest extends AbstractTest {
                 Situacao.ATIVO,
                 true);
 
-        var conta = Assertions.assertDoesNotThrow(() -> contaService.salvar(salvarContaDTO));
+        var conta = Assertions.assertDoesNotThrow(() -> contaService.salvar(contaRequestDTO));
         Assertions.assertNotNull(conta);
     }
 
@@ -52,7 +52,7 @@ class ContaServiceTest extends AbstractTest {
     void atualizarTest() {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Carteira")).getId();
 
-        var salvarContaDTO = new SalvarContaDTO(
+        var contaRequestDTO = new ContaRequestDTO(
                 "Carteira",
                 "Dinheiro vivo",
                 TipoConta.OUTRA,
@@ -60,7 +60,7 @@ class ContaServiceTest extends AbstractTest {
                 Situacao.ATIVO,
                 true);
 
-        var conta = Assertions.assertDoesNotThrow(() -> contaService.atualizar(idConta, salvarContaDTO));
+        var conta = Assertions.assertDoesNotThrow(() -> contaService.atualizar(idConta, contaRequestDTO));
         Assertions.assertNotNull(conta);
     }
 

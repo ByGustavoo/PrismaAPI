@@ -3,8 +3,8 @@ package br.com.prismaapi.service.aviso;
 import br.com.prismaapi.enums.EstadoAviso;
 import br.com.prismaapi.enums.TipoAviso;
 import br.com.prismaapi.exceptions.AvisoNaoEncontradoException;
-import br.com.prismaapi.model.dto.aviso.AdiarAvisoDTO;
-import br.com.prismaapi.model.dto.aviso.AvisoDTO;
+import br.com.prismaapi.model.dto.aviso.AdiarAvisoRequestDTO;
+import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
 import br.com.prismaapi.model.entity.leituraaviso.LeituraAviso;
 import br.com.prismaapi.model.mapper.leituraaviso.LeituraAvisoMapper;
 import br.com.prismaapi.repository.leituraaviso.LeituraAvisoRepository;
@@ -31,7 +31,7 @@ public class AvisoService {
     private static final Set<TipoAviso> DATADOS_HOJE = Set.of(TipoAviso.LIMITE_CARTAO, TipoAviso.ORCAMENTO_NO_LIMITE);
 
     @Transactional(readOnly = true)
-    public List<AvisoDTO> listar() {
+    public List<AvisoResponseDTO> listar() {
         log.info("Listando os avisos... - Data: {}", LocalDate.now());
         var hoje = LocalDate.now();
         var leituras = leiturasPorChave();
@@ -43,7 +43,7 @@ public class AvisoService {
     }
 
     @Transactional
-    public AvisoDTO salvarLeitura(String id) {
+    public AvisoResponseDTO salvarLeitura(String id) {
         log.info("Marcando o aviso como lido... - ID: {}", id);
         var aviso = encontrar(id);
         var leitura = gravar(aviso, null);
@@ -52,11 +52,11 @@ public class AvisoService {
     }
 
     @Transactional
-    public AvisoDTO salvarAdiamento(String id, AdiarAvisoDTO adiarAvisoDTO) {
-        log.info("Adiando o aviso... - ID: {} - Dias: {}", id, adiarAvisoDTO.dias());
+    public AvisoResponseDTO salvarAdiamento(String id, AdiarAvisoRequestDTO adiarAvisoRequestDTO) {
+        log.info("Adiando o aviso... - ID: {} - Dias: {}", id, adiarAvisoRequestDTO.dias());
         var hoje = LocalDate.now();
         var aviso = encontrar(id);
-        var leitura = gravar(aviso, hoje.plusDays(adiarAvisoDTO.dias()));
+        var leitura = gravar(aviso, hoje.plusDays(adiarAvisoRequestDTO.dias()));
 
         return comEstado(aviso, leitura, hoje);
     }
@@ -68,7 +68,7 @@ public class AvisoService {
     }
 
     @Transactional
-    public List<AvisoDTO> salvarLeituras() {
+    public List<AvisoResponseDTO> salvarLeituras() {
         log.info("Marcando todos os avisos novos como lidos...");
         var hoje = LocalDate.now();
         var avisos = derivacaoAvisosService.derivar(hoje);
@@ -95,7 +95,7 @@ public class AvisoService {
                 .collect(Collectors.toMap(LeituraAviso::getChave, Function.identity()));
     }
 
-    private AvisoDTO encontrar(String id) {
+    private AvisoResponseDTO encontrar(String id) {
         return derivacaoAvisosService.derivar(LocalDate.now())
                 .stream()
                 .filter(aviso -> aviso.id().equals(id))
@@ -106,11 +106,11 @@ public class AvisoService {
                 });
     }
 
-    private LeituraAviso gravar(AvisoDTO aviso, LocalDate fimDoAdiamento) {
+    private LeituraAviso gravar(AvisoResponseDTO aviso, LocalDate fimDoAdiamento) {
         return gravar(aviso, leituraAvisoRepository.findByChave(aviso.id()).orElse(null), fimDoAdiamento);
     }
 
-    private LeituraAviso gravar(AvisoDTO aviso, LeituraAviso existente, LocalDate fimDoAdiamento) {
+    private LeituraAviso gravar(AvisoResponseDTO aviso, LeituraAviso existente, LocalDate fimDoAdiamento) {
         var leitura = existente != null ? existente : new LeituraAviso();
 
         leituraAvisoMapper.updateEntity(aviso.id(), assinatura(aviso), fimDoAdiamento, leitura);
@@ -118,21 +118,21 @@ public class AvisoService {
         return leituraAvisoRepository.save(leitura);
     }
 
-    private AvisoDTO lerSeNovo(AvisoDTO aviso, LeituraAviso leitura, LocalDate hoje) {
+    private AvisoResponseDTO lerSeNovo(AvisoResponseDTO aviso, LeituraAviso leitura, LocalDate hoje) {
         var atual = comEstado(aviso, leitura, hoje);
         return atual.estado() == EstadoAviso.NOVO ? comEstado(aviso, gravar(aviso, leitura, null), hoje) : atual;
     }
 
-    private void limparLeiturasAntigas(List<AvisoDTO> avisos) {
+    private void limparLeiturasAntigas(List<AvisoResponseDTO> avisos) {
         if (avisos.isEmpty()) {
             leituraAvisoRepository.deleteAllInBatch();
             return;
         }
 
-        leituraAvisoRepository.deletarForaDe(avisos.stream().map(AvisoDTO::id).toList());
+        leituraAvisoRepository.deletarForaDe(avisos.stream().map(AvisoResponseDTO::id).toList());
     }
 
-    private AvisoDTO comEstado(AvisoDTO aviso, LeituraAviso leitura, LocalDate hoje) {
+    private AvisoResponseDTO comEstado(AvisoResponseDTO aviso, LeituraAviso leitura, LocalDate hoje) {
         if (leitura == null || !leitura.getAssinatura().equals(assinatura(aviso))) return aviso;
 
         var fimDoAdiamento = leitura.getDataFimAdiamento();
@@ -142,7 +142,7 @@ public class AvisoService {
         return fimDoAdiamento.isAfter(hoje) ? aviso.comEstado(EstadoAviso.ADIADO, fimDoAdiamento) : aviso;
     }
 
-    private String assinatura(AvisoDTO aviso) {
+    private String assinatura(AvisoResponseDTO aviso) {
         var data = DATADOS_HOJE.contains(aviso.tipo()) ? "" : aviso.data().toString();
         var valor = aviso.valor() != null ? aviso.valor().stripTrailingZeros().toPlainString() : "";
 

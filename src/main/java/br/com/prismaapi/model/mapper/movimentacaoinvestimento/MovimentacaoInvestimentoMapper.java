@@ -1,14 +1,14 @@
 package br.com.prismaapi.model.mapper.movimentacaoinvestimento;
 
-import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAporteInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCompraAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCotacaoAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarResgateInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarSaldoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarVendaAcaoDTO;
+import br.com.prismaapi.model.dto.investimento.AcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AporteInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CompraAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CotacaoAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.ResgateInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.SaldoInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.VendaAcaoRequestDTO;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.entity.movimentacaoinvestimento.MovimentacaoInvestimento;
@@ -37,7 +37,7 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "descricao", source = "movimentacao.descricao")
     @Mapping(target = "quantidade", source = "movimentacao.quantidade")
     @Mapping(target = "precoUnitario", source = "movimentacao.precoUnitario")
-    MovimentacaoInvestimentoDTO toDTO(MovimentacaoInvestimento movimentacao, BigDecimal valorExibido, BigDecimal saldoApos, BigDecimal aportadoApos, BigDecimal quantidadeApos);
+    MovimentacaoInvestimentoResponseDTO toDTO(MovimentacaoInvestimento movimentacao, BigDecimal valorExibido, BigDecimal saldoApos, BigDecimal aportadoApos, BigDecimal quantidadeApos);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "taxas", ignore = true)
@@ -49,7 +49,7 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "precoUnitario", ignore = true)
     @Mapping(target = "saldoInformado", ignore = true)
     @Mapping(target = "descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO);
+    MovimentacaoInvestimento toEntity(AporteInvestimentoRequestDTO aporteInvestimentoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "taxas", ignore = true)
@@ -61,7 +61,7 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "precoUnitario", ignore = true)
     @Mapping(target = "saldoInformado", ignore = true)
     @Mapping(target = "descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO);
+    MovimentacaoInvestimento toEntity(ResgateInvestimentoRequestDTO resgateInvestimentoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "valor", ignore = true)
@@ -74,7 +74,7 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "tipo", constant = "RENDIMENTO")
     @Mapping(target = "saldoInformado", source = "valorAtual")
     @Mapping(target = "descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO);
+    MovimentacaoInvestimento toEntity(SaldoInvestimentoRequestDTO saldoInvestimentoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "conta", ignore = true)
@@ -83,8 +83,8 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "investimento", ignore = true)
     @Mapping(target = "saldoInformado", ignore = true)
-    @Mapping(target = "descricao", source = "salvarCompraAcaoDTO.descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarCompraAcaoDTO salvarCompraAcaoDTO, BigDecimal valor);
+    @Mapping(target = "descricao", source = "compraAcaoRequestDTO.descricao", qualifiedByName = "textoOuNulo")
+    MovimentacaoInvestimento toEntity(CompraAcaoRequestDTO compraAcaoRequestDTO, BigDecimal valor);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "conta", ignore = true)
@@ -93,8 +93,8 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "investimento", ignore = true)
     @Mapping(target = "saldoInformado", ignore = true)
-    @Mapping(target = "descricao", source = "salvarVendaAcaoDTO.descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarVendaAcaoDTO salvarVendaAcaoDTO, BigDecimal valor);
+    @Mapping(target = "descricao", source = "vendaAcaoRequestDTO.descricao", qualifiedByName = "textoOuNulo")
+    MovimentacaoInvestimento toEntity(VendaAcaoRequestDTO vendaAcaoRequestDTO, BigDecimal valor);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "valor", ignore = true)
@@ -104,42 +104,42 @@ public interface MovimentacaoInvestimentoMapper {
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "investimento", ignore = true)
     @Mapping(target = "tipo", constant = "RENDIMENTO")
-    @Mapping(target = "precoUnitario", source = "salvarCotacaoAcaoDTO.cotacao")
+    @Mapping(target = "precoUnitario", source = "cotacaoAcaoRequestDTO.cotacao")
     @Mapping(target = "saldoInformado", source = "saldoInformado")
-    @Mapping(target = "descricao", source = "salvarCotacaoAcaoDTO.descricao", qualifiedByName = "textoOuNulo")
-    MovimentacaoInvestimento toEntity(SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO, BigDecimal saldoInformado);
+    @Mapping(target = "descricao", source = "cotacaoAcaoRequestDTO.descricao", qualifiedByName = "textoOuNulo")
+    MovimentacaoInvestimento toEntity(CotacaoAcaoRequestDTO cotacaoAcaoRequestDTO, BigDecimal saldoInformado);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "tipo", constant = "APORTE")
     @Mapping(target = "data", source = "dataInicio")
     @Mapping(target = "valor", source = "aportado")
     @Mapping(target = "descricao", constant = "Aplicação inicial")
-    MovimentacaoInvestimento toAplicacaoInicial(SalvarInvestimentoDTO salvarInvestimentoDTO);
+    MovimentacaoInvestimento toAplicacaoInicial(InvestimentoRequestDTO investimentoRequestDTO);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "data", source = "data")
     @Mapping(target = "tipo", constant = "RENDIMENTO")
-    @Mapping(target = "saldoInformado", source = "salvarInvestimentoDTO.valorAtual")
+    @Mapping(target = "saldoInformado", source = "investimentoRequestDTO.valorAtual")
     @Mapping(target = "descricao", constant = "Saldo informado no cadastro")
-    MovimentacaoInvestimento toSaldoDoCadastro(SalvarInvestimentoDTO salvarInvestimentoDTO, LocalDate data);
+    MovimentacaoInvestimento toSaldoDoCadastro(InvestimentoRequestDTO investimentoRequestDTO, LocalDate data);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "valor", source = "valor")
     @Mapping(target = "tipo", constant = "APORTE")
     @Mapping(target = "descricao", constant = "Primeira compra")
-    @Mapping(target = "taxas", source = "salvarAcaoDTO.taxas")
-    @Mapping(target = "data", source = "salvarAcaoDTO.dataInicio")
-    @Mapping(target = "quantidade", source = "salvarAcaoDTO.quantidade")
-    @Mapping(target = "precoUnitario", source = "salvarAcaoDTO.precoUnitario")
-    MovimentacaoInvestimento toPrimeiraCompra(SalvarAcaoDTO salvarAcaoDTO, BigDecimal valor);
+    @Mapping(target = "taxas", source = "acaoRequestDTO.taxas")
+    @Mapping(target = "data", source = "acaoRequestDTO.dataInicio")
+    @Mapping(target = "quantidade", source = "acaoRequestDTO.quantidade")
+    @Mapping(target = "precoUnitario", source = "acaoRequestDTO.precoUnitario")
+    MovimentacaoInvestimento toPrimeiraCompra(AcaoRequestDTO acaoRequestDTO, BigDecimal valor);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "data", source = "data")
     @Mapping(target = "tipo", constant = "RENDIMENTO")
     @Mapping(target = "saldoInformado", source = "saldoInformado")
-    @Mapping(target = "precoUnitario", source = "salvarAcaoDTO.cotacao")
+    @Mapping(target = "precoUnitario", source = "acaoRequestDTO.cotacao")
     @Mapping(target = "descricao", constant = "Cotação informada no cadastro")
-    MovimentacaoInvestimento toCotacaoDoCadastro(SalvarAcaoDTO salvarAcaoDTO, BigDecimal saldoInformado, LocalDate data);
+    MovimentacaoInvestimento toCotacaoDoCadastro(AcaoRequestDTO acaoRequestDTO, BigDecimal saldoInformado, LocalDate data);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "data", source = "data")

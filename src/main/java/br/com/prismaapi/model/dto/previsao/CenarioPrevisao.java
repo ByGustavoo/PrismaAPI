@@ -19,7 +19,7 @@ public record CenarioPrevisao(
 
         NavigableMap<LocalDate, BigDecimal> comprasCartao,
 
-        BaseCalculoPrevisaoDTO base,
+        BaseCalculoPrevisaoResponseDTO base,
 
         BigDecimal variavel
 

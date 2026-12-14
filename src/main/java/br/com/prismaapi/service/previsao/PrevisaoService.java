@@ -6,13 +6,12 @@ import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.previsao.BaseCalculoPrevisaoDTO;
+import br.com.prismaapi.model.dto.previsao.BaseCalculoPrevisaoResponseDTO;
 import br.com.prismaapi.model.dto.previsao.CenarioPrevisao;
 import br.com.prismaapi.model.dto.previsao.GastoVariavelDoCartao;
-import br.com.prismaapi.model.dto.previsao.MenorSaldoDTO;
-import br.com.prismaapi.model.dto.previsao.MesPrevisaoDTO;
-import br.com.prismaapi.model.dto.previsao.PrevisaoDTO;
+import br.com.prismaapi.model.dto.previsao.MenorSaldoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.MesPrevisaoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadasPorMes;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -60,9 +59,9 @@ public class PrevisaoService {
 
     @Cacheable("previsao")
     @Transactional(readOnly = true)
-    public PrevisaoDTO prever(Integer meses) {
+    public PrevisaoResponseDTO prever(Integer meses) {
         log.info("Calculando a previsão... - Meses: {}", meses);
-        var horizonte = horizonte(meses);
+        var horizonte = meses != null ? meses : 6;
         var hoje = LocalDate.now();
         var mesAtual = YearMonth.from(hoje);
         var mesesDaBase = mesesDaBase(mesAtual);
@@ -77,7 +76,7 @@ public class PrevisaoService {
         var restanteMesAtual = projetarRestante(cenario, emAbertoNoMes(mesAtual), receitasRecorrentes, hoje, saldoAtual);
         var projecao = projetarMeses(cenario, mesAtual, horizonte, restanteMesAtual.saldoFinal());
 
-        return new PrevisaoDTO(
+        return new PrevisaoResponseDTO(
                 saldoAtual,
                 restanteMesAtual,
                 restanteMesAtual.saldoFinal(),
@@ -147,23 +146,12 @@ public class PrevisaoService {
                 .toList();
     }
 
-    private int horizonte(Integer meses) {
-        var horizonte = meses != null ? meses : 6;
-
-        if (horizonte < 1 || horizonte > 36) {
-            log.warn("Informe um horizonte entre 1 e 36 meses!");
-            throw new RequisicaoInvalidaException("Informe um horizonte entre 1 e 36 meses!");
-        }
-
-        return horizonte;
-    }
-
     private List<YearMonth> mesesDaBase(YearMonth mesAtual) {
         return Stream.iterate(mesAtual.minusMonths(MESES_DA_BASE), mes -> mes.isBefore(mesAtual), mes -> mes.plusMonths(1)).toList();
     }
 
-    private List<MesPrevisaoDTO> projetarMeses(CenarioPrevisao cenario, YearMonth mesAtual, int horizonte, BigDecimal saldoInicial) {
-        var projecao = new ArrayList<MesPrevisaoDTO>();
+    private List<MesPrevisaoResponseDTO> projetarMeses(CenarioPrevisao cenario, YearMonth mesAtual, int horizonte, BigDecimal saldoInicial) {
+        var projecao = new ArrayList<MesPrevisaoResponseDTO>();
         var saldo = saldoInicial;
 
         for (var mes = mesAtual.plusMonths(1); !mes.isAfter(mesAtual.plusMonths(horizonte)); mes = mes.plusMonths(1)) {
@@ -175,15 +163,15 @@ public class PrevisaoService {
         return projecao;
     }
 
-    private MenorSaldoDTO menorSaldo(MesPrevisaoDTO restanteMesAtual, List<MesPrevisaoDTO> projecao) {
+    private MenorSaldoResponseDTO menorSaldo(MesPrevisaoResponseDTO restanteMesAtual, List<MesPrevisaoResponseDTO> projecao) {
         return Stream.concat(Stream.of(restanteMesAtual), projecao.stream())
-                .min(Comparator.comparing(MesPrevisaoDTO::saldoFinal))
-                .map(mes -> new MenorSaldoDTO(mes.mes(), mes.saldoFinal()))
+                .min(Comparator.comparing(MesPrevisaoResponseDTO::saldoFinal))
+                .map(mes -> new MenorSaldoResponseDTO(mes.mes(), mes.saldoFinal()))
                 .orElseThrow();
     }
 
-    private BigDecimal resultadoMedio(List<MesPrevisaoDTO> projecao) {
-        return ValorUtil.somar(projecao.stream().map(MesPrevisaoDTO::resultado))
+    private BigDecimal resultadoMedio(List<MesPrevisaoResponseDTO> projecao) {
+        return ValorUtil.somar(projecao.stream().map(MesPrevisaoResponseDTO::resultado))
                 .divide(BigDecimal.valueOf(projecao.size()), 2, RoundingMode.HALF_UP);
     }
 
@@ -197,8 +185,8 @@ public class PrevisaoService {
         return lancamentosDaBase.stream().filter(this::despesaDoTotal).toList();
     }
 
-    private BaseCalculoPrevisaoDTO base(List<YearMonth> mesesDaBase, List<Lancamento> daBase, List<Recorrente> recorrentes) {
-        return new BaseCalculoPrevisaoDTO(
+    private BaseCalculoPrevisaoResponseDTO base(List<YearMonth> mesesDaBase, List<Lancamento> daBase, List<Recorrente> recorrentes) {
+        return new BaseCalculoPrevisaoResponseDTO(
                 mesesDaBase.stream().map(YearMonth::toString).toList(),
                 media(somarLancamentos(daBase, this::receitaDoTotal)),
                 media(somarLancamentos(daBase, this::despesaDoTotal)),
@@ -218,7 +206,7 @@ public class PrevisaoService {
                         Collectors.collectingAndThen(Collectors.toList(), doCartao -> recorrentesNaBase(mesesDaBase, doCartao))));
     }
 
-    private MesPrevisaoDTO projetarRestante(CenarioPrevisao cenario, List<Lancamento> emAberto, BigDecimal receitasRecorrentes, LocalDate hoje, BigDecimal saldoAtual) {
+    private MesPrevisaoResponseDTO projetarRestante(CenarioPrevisao cenario, List<Lancamento> emAberto, BigDecimal receitasRecorrentes, LocalDate hoje, BigDecimal saldoAtual) {
         var mes = YearMonth.from(hoje);
         var fim = mes.atEndOfMonth();
 
@@ -237,7 +225,7 @@ public class PrevisaoService {
                 saldoAtual);
     }
 
-    private MesPrevisaoDTO projetarMes(CenarioPrevisao cenario, YearMonth mes, BigDecimal saldoInicial) {
+    private MesPrevisaoResponseDTO projetarMes(CenarioPrevisao cenario, YearMonth mes, BigDecimal saldoInicial) {
         var inicio = mes.atDay(1);
         var fim = mes.atEndOfMonth();
         var agendados = cenario.agendadosPorMes().getOrDefault(mes, List.of());
@@ -264,11 +252,11 @@ public class PrevisaoService {
                 .toList();
     }
 
-    private MesPrevisaoDTO montarMes(YearMonth mes, BigDecimal receita, BigDecimal recorrentes, BigDecimal parcelas, BigDecimal comprasCartao, BigDecimal variavel, BigDecimal agendados, BigDecimal aportes, BigDecimal saldoInicial) {
+    private MesPrevisaoResponseDTO montarMes(YearMonth mes, BigDecimal receita, BigDecimal recorrentes, BigDecimal parcelas, BigDecimal comprasCartao, BigDecimal variavel, BigDecimal agendados, BigDecimal aportes, BigDecimal saldoInicial) {
         var despesa = ValorUtil.somar(Stream.of(recorrentes, parcelas, comprasCartao, variavel, agendados).map(ValorUtil::dinheiro));
         var resultado = ValorUtil.dinheiro(receita).subtract(despesa).subtract(ValorUtil.dinheiro(aportes));
 
-        return new MesPrevisaoDTO(
+        return new MesPrevisaoResponseDTO(
                 mes,
                 MesDoAno.rotulo(mes),
                 ValorUtil.dinheiro(receita),

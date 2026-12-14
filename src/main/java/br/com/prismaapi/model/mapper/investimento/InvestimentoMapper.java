@@ -1,10 +1,10 @@
 package br.com.prismaapi.model.mapper.investimento;
 
-import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.InvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarInvestimentoDTO;
+import br.com.prismaapi.model.dto.investimento.AcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoResponseDTO;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.mapper.texto.TextoMapper;
 import org.mapstruct.BeanMapping;
@@ -19,7 +19,7 @@ public interface InvestimentoMapper {
 
     @Mapping(target = "precoMedio", source = "precoMedio")
     @Mapping(target = "dataAtualizacao", source = "investimento.dataUltimaMovimentacao")
-    InvestimentoDTO toDTO(Investimento investimento, BigDecimal precoMedio);
+    InvestimentoResponseDTO toDTO(Investimento investimento, BigDecimal precoMedio);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "codigo", ignore = true)
@@ -29,7 +29,7 @@ public interface InvestimentoMapper {
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "dataUltimaMovimentacao", source = "dataInicio")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    Investimento toEntity(SalvarInvestimentoDTO salvarInvestimentoDTO);
+    Investimento toEntity(InvestimentoRequestDTO investimentoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "cotacao", ignore = true)
@@ -37,12 +37,11 @@ public interface InvestimentoMapper {
     @Mapping(target = "aportado", constant = "0")
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "valorAtual", constant = "0")
-    @Mapping(target = "codigo", source = "codigoDaAcao")
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "classeAtivo", constant = "ACOES")
-    @Mapping(target = "dataUltimaMovimentacao", source = "salvarAcaoDTO.dataInicio")
-    @Mapping(target = "observacoes", source = "salvarAcaoDTO.observacoes", qualifiedByName = "textoOuNulo")
-    Investimento toEntity(SalvarAcaoDTO salvarAcaoDTO, String codigoDaAcao);
+    @Mapping(target = "dataUltimaMovimentacao", source = "dataInicio")
+    @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
+    Investimento toEntity(AcaoRequestDTO acaoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "cotacao", ignore = true)
@@ -54,7 +53,7 @@ public interface InvestimentoMapper {
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "dataUltimaMovimentacao", ignore = true)
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    void updateEntity(AtualizarInvestimentoDTO atualizarInvestimentoDTO, @MappingTarget Investimento investimento);
+    void updateEntity(AtualizarInvestimentoRequestDTO atualizarInvestimentoRequestDTO, @MappingTarget Investimento investimento);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "cotacao", source = "cotacao")
@@ -63,5 +62,5 @@ public interface InvestimentoMapper {
     @Mapping(target = "valorAtual", source = "ultima.saldoApos")
     @Mapping(target = "quantidade", source = "ultima.quantidadeApos")
     @Mapping(target = "dataUltimaMovimentacao", source = "ultima.data")
-    void atualizarPosicao(MovimentacaoInvestimentoDTO primeira, MovimentacaoInvestimentoDTO ultima, BigDecimal cotacao, @MappingTarget Investimento investimento);
+    void atualizarPosicao(MovimentacaoInvestimentoResponseDTO primeira, MovimentacaoInvestimentoResponseDTO ultima, BigDecimal cotacao, @MappingTarget Investimento investimento);
 }

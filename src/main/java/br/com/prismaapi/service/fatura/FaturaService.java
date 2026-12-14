@@ -11,15 +11,16 @@ import br.com.prismaapi.exceptions.FaturaJaPagaException;
 import br.com.prismaapi.exceptions.FaturaNaoEncontradaException;
 import br.com.prismaapi.exceptions.PagamentoDeFaturaNaoEncontradoException;
 import br.com.prismaapi.model.dto.cartao.projection.DespesaCartaoProjecao;
-import br.com.prismaapi.model.dto.compraparcelada.ParcelaDTO;
+import br.com.prismaapi.model.dto.compraparcelada.ParcelaResponseDTO;
 import br.com.prismaapi.model.dto.compraparcelada.projection.ParcelaPagaProjecao;
-import br.com.prismaapi.model.dto.dashboard.fatura.FaturaDTO;
+import br.com.prismaapi.model.dto.dashboard.fatura.FaturaResponseDTO;
 import br.com.prismaapi.model.dto.dashboard.projection.ParcelaProjecao;
-import br.com.prismaapi.model.dto.fatura.DetalheFaturaDTO;
-import br.com.prismaapi.model.dto.fatura.FaturaCartaoDTO;
+import br.com.prismaapi.model.dto.fatura.DetalheFaturaResponseDTO;
+import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaIdentificada;
-import br.com.prismaapi.model.dto.fatura.ItemFaturaDTO;
-import br.com.prismaapi.model.dto.fatura.ParcelaItemFaturaDTO;
+import br.com.prismaapi.model.dto.fatura.FiltroFaturaRequestDTO;
+import br.com.prismaapi.model.dto.fatura.ItemFaturaResponseDTO;
+import br.com.prismaapi.model.dto.fatura.ParcelaItemFaturaResponseDTO;
 import br.com.prismaapi.model.dto.fatura.ValoresPorMesDaFatura;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.categoria.Categoria;
@@ -35,7 +36,6 @@ import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.parcelapaga.ParcelaPagaRepository;
-import br.com.prismaapi.util.PeriodoUtil;
 import br.com.prismaapi.util.SaldoUtil;
 import br.com.prismaapi.util.TextoUtil;
 import br.com.prismaapi.util.ValorUtil;
@@ -80,26 +80,25 @@ public class FaturaService {
 
     @Cacheable("faturas")
     @Transactional(readOnly = true)
-    public List<FaturaCartaoDTO> listar(UUID idCartao, YearMonth dataInicial, YearMonth dataFinal) {
-        log.info("Listando as faturas... - ID do Cartão: [{}] - Data Inicial: {} - Data Final: {}", idCartao, dataInicial, dataFinal);
-        PeriodoUtil.validar(dataInicial, dataFinal);
+    public List<FaturaCartaoResponseDTO> listar(FiltroFaturaRequestDTO filtro) {
+        log.info("Listando as faturas... - ID do Cartão: [{}] - Data Inicial: {} - Data Final: {}", filtro.idCartao(), filtro.dataInicial(), filtro.dataFinal());
 
         var cartoes = cartaoRepository.findByTipo(TipoCartao.CREDITO)
                 .stream()
-                .filter(cartao -> idCartao == null || cartao.getId().equals(idCartao))
+                .filter(cartao -> filtro.idCartao() == null || cartao.getId().equals(filtro.idCartao()))
                 .toList();
 
         return montarFaturas(cartoes, LocalDate.now(), null, pagamentosPorCompra())
                 .stream()
-                .filter(fatura -> dentroDoRecorte(YearMonth.parse(fatura.mes()), dataInicial, dataFinal))
-                .sorted(Comparator.comparing(FaturaCartaoDTO::dataVencimento)
-                        .thenComparing(FaturaCartaoDTO::nomeCartao, TextoUtil.ORDEM_ALFABETICA))
+                .filter(fatura -> dentroDoRecorte(YearMonth.parse(fatura.mes()), filtro.dataInicial(), filtro.dataFinal()))
+                .sorted(Comparator.comparing(FaturaCartaoResponseDTO::dataVencimento)
+                        .thenComparing(FaturaCartaoResponseDTO::nomeCartao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
     @Cacheable("faturas")
     @Transactional(readOnly = true)
-    public DetalheFaturaDTO detalhar(String id) {
+    public DetalheFaturaResponseDTO detalhar(String id) {
         log.info("Detalhando a fatura... - ID: [{}]", id);
         var hoje = LocalDate.now();
         var fatura = identificar(id);
@@ -110,7 +109,7 @@ public class FaturaService {
 
     @Transactional
     @LimparCachesDeFatura
-    public FaturaCartaoDTO salvarPagamento(String id) {
+    public FaturaCartaoResponseDTO salvarPagamento(String id) {
         log.info("Salvando o pagamento da fatura... - ID: [{}]", id);
         contaRepository.travarSaldos();
 
@@ -153,7 +152,7 @@ public class FaturaService {
     }
 
     @Transactional(readOnly = true)
-    public FaturaDTO faturaEmDestaque(YearMonth mes, LocalDate hoje) {
+    public FaturaResponseDTO faturaEmDestaque(YearMonth mes, LocalDate hoje) {
         var faturas = montarFaturas(cartaoRepository.findByTipo(TipoCartao.CREDITO), hoje, mes, pagamentosPorCompra());
         var faturasDoMes = faturasDoMes(faturas, mes);
 
@@ -166,7 +165,7 @@ public class FaturaService {
     }
 
     @Transactional(readOnly = true)
-    public List<FaturaCartaoDTO> faturasRecentes(List<Cartao> cartoes, LocalDate hoje) {
+    public List<FaturaCartaoResponseDTO> faturasRecentes(List<Cartao> cartoes, LocalDate hoje) {
         return montarFaturas(cartoes, hoje, YearMonth.from(hoje).minusMonths(2), pagamentosPorCompra());
     }
 
@@ -175,7 +174,7 @@ public class FaturaService {
         return somarLimitesComprometidos(cartoes, faturasRecentes(cartoes, hoje));
     }
 
-    public Map<UUID, BigDecimal> somarLimitesComprometidos(List<Cartao> cartoes, List<FaturaCartaoDTO> faturas) {
+    public Map<UUID, BigDecimal> somarLimitesComprometidos(List<Cartao> cartoes, List<FaturaCartaoResponseDTO> faturas) {
         var limites = cartoes.stream()
                 .filter(this::deCreditoComCiclo)
                 .collect(Collectors.toMap(Cartao::getId, cartao -> BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), (primeiro, segundo) -> primeiro, HashMap::new));
@@ -188,8 +187,8 @@ public class FaturaService {
         return limites;
     }
 
-    public List<ParcelaDTO> cronograma(CompraParcelada compra, LocalDate hoje, Map<Integer, LocalDate> pagamentos) {
-        var cronograma = new ArrayList<ParcelaDTO>();
+    public List<ParcelaResponseDTO> cronograma(CompraParcelada compra, LocalDate hoje, Map<Integer, LocalDate> pagamentos) {
+        var cronograma = new ArrayList<ParcelaResponseDTO>();
 
         for (var indice = 0; indice < compra.getParcelas(); indice++) {
             cronograma.add(parcelaDoCronograma(compra, indice, hoje, pagamentos, cronograma));
@@ -318,7 +317,7 @@ public class FaturaService {
         parcelaPagaRepository.deleteAllInBatch(pagamentos);
     }
 
-    private List<FaturaCartaoDTO> montarFaturas(List<Cartao> cartoes, LocalDate hoje, YearMonth desde, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
+    private List<FaturaCartaoResponseDTO> montarFaturas(List<Cartao> cartoes, LocalDate hoje, YearMonth desde, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
         var cartoesDeCredito = cartoes.stream()
                 .filter(this::deCreditoComCiclo)
                 .toList();
@@ -350,7 +349,7 @@ public class FaturaService {
                 .collect(Collectors.groupingBy(ParcelaProjecao::cartaoId));
     }
 
-    private List<FaturaCartaoDTO> montarFaturasDoCartao(Cartao cartao, LocalDate hoje, YearMonth desde, List<DespesaCartaoProjecao> despesas, List<ParcelaProjecao> parcelas, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
+    private List<FaturaCartaoResponseDTO> montarFaturasDoCartao(Cartao cartao, LocalDate hoje, YearMonth desde, List<DespesaCartaoProjecao> despesas, List<ParcelaProjecao> parcelas, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
         var valores = new ValoresPorMesDaFatura();
 
         despesas.forEach(despesa -> valores.somarDespesas(mesDaFatura(cartao, despesa.data()), despesa.valor(), ValorUtil.zeroSeNulo(despesa.valorPago()), despesa.quantidade()));
@@ -369,8 +368,8 @@ public class FaturaService {
         }
     }
 
-    private List<FaturaCartaoDTO> encadearFaturas(Cartao cartao, ValoresPorMesDaFatura valores, YearMonth desde, LocalDate hoje) {
-        var faturas = new ArrayList<FaturaCartaoDTO>();
+    private List<FaturaCartaoResponseDTO> encadearFaturas(Cartao cartao, ValoresPorMesDaFatura valores, YearMonth desde, LocalDate hoje) {
+        var faturas = new ArrayList<FaturaCartaoResponseDTO>();
         BigDecimal totalAnterior = null;
 
         for (var fatura : valores.totaisDesde(desde).entrySet()) {
@@ -384,13 +383,13 @@ public class FaturaService {
         return faturas;
     }
 
-    private FaturaCartaoDTO montarFatura(Cartao cartao, YearMonth mes, BigDecimal total, BigDecimal pago, Long quantidadeItens, BigDecimal totalAnterior, LocalDate hoje) {
+    private FaturaCartaoResponseDTO montarFatura(Cartao cartao, YearMonth mes, BigDecimal total, BigDecimal pago, Long quantidadeItens, BigDecimal totalAnterior, LocalDate hoje) {
         var fechamento = diaDoMes(mes, cartao.getDiaFechamento());
         var vencimento = vencimento(cartao, mes);
         var valorTotal = ValorUtil.dinheiro(total);
         var valorPago = ValorUtil.dinheiro(pago);
 
-        return new FaturaCartaoDTO(
+        return new FaturaCartaoResponseDTO(
                 "%s-%s".formatted(cartao.getId(), mes),
                 cartao.getId(),
                 cartao.getNome(),
@@ -405,7 +404,7 @@ public class FaturaService {
                 totalAnterior);
     }
 
-    private FaturaCartaoDTO buscarFatura(FaturaIdentificada fatura, LocalDate hoje, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
+    private FaturaCartaoResponseDTO buscarFatura(FaturaIdentificada fatura, LocalDate hoje, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
         var mes = fatura.mes();
         var cartoes = List.of(fatura.cartao());
         var recentes = montarFaturas(cartoes, hoje, mes.minusMonths(1), pagamentos);
@@ -418,7 +417,7 @@ public class FaturaService {
                 .orElseThrow(() -> faturaNaoEncontrada(fatura.id()));
     }
 
-    private List<FaturaDTO> faturasDoMes(List<FaturaCartaoDTO> faturas, YearMonth mes) {
+    private List<FaturaResponseDTO> faturasDoMes(List<FaturaCartaoResponseDTO> faturas, YearMonth mes) {
         return faturas.stream()
                 .filter(fatura -> fatura.mes().equals(mes.toString()))
                 .filter(fatura -> fatura.total().signum() > 0)
@@ -426,10 +425,10 @@ public class FaturaService {
                 .toList();
     }
 
-    private FaturaDTO destaque(List<FaturaDTO> faturas) {
+    private FaturaResponseDTO destaque(List<FaturaResponseDTO> faturas) {
         return faturas.stream()
-                .max(Comparator.comparing((FaturaDTO fatura) -> fatura.situacao() == SituacaoFatura.ABERTA)
-                        .thenComparing(FaturaDTO::total))
+                .max(Comparator.comparing((FaturaResponseDTO fatura) -> fatura.situacao() == SituacaoFatura.ABERTA)
+                        .thenComparing(FaturaResponseDTO::total))
                 .orElse(null);
     }
 
@@ -440,7 +439,7 @@ public class FaturaService {
                 .toList();
     }
 
-    private List<ItemFaturaDTO> itens(Cartao cartao, YearMonth mes, LocalDate hoje, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
+    private List<ItemFaturaResponseDTO> itens(Cartao cartao, YearMonth mes, LocalDate hoje, Map<UUID, Map<Integer, LocalDate>> pagamentos) {
         var despesas = lancamentoRepository.buscarDespesasDoCartao(cartao.getId(), aberturaDoCiclo(cartao, mes), diaDoMes(mes, cartao.getDiaFechamento()))
                 .stream()
                 .map(faturaMapper::toItemDTO);
@@ -450,16 +449,16 @@ public class FaturaService {
                 .map(compra -> itemDaParcela(compra, mes, hoje, pagamentos.getOrDefault(compra.getId(), Map.of())));
 
         return Stream.concat(despesas, parcelas)
-                .sorted(Comparator.comparing(ItemFaturaDTO::data).reversed()
-                        .thenComparing(ItemFaturaDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
+                .sorted(Comparator.comparing(ItemFaturaResponseDTO::data).reversed()
+                        .thenComparing(ItemFaturaResponseDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private ItemFaturaDTO itemDaParcela(CompraParcelada compra, YearMonth mes, LocalDate hoje, Map<Integer, LocalDate> pagamentos) {
+    private ItemFaturaResponseDTO itemDaParcela(CompraParcelada compra, YearMonth mes, LocalDate hoje, Map<Integer, LocalDate> pagamentos) {
         var numero = numeroNoMes(compra.getPrimeiroMes(), mes);
         var parcela = cronograma(compra, hoje, pagamentos).get(numero - 1);
 
-        var parcelaDoItem = new ParcelaItemFaturaDTO(
+        var parcelaDoItem = new ParcelaItemFaturaResponseDTO(
                 parcela.numero(),
                 compra.getParcelas().intValue(),
                 compra.getId(),
@@ -477,14 +476,14 @@ public class FaturaService {
                 });
     }
 
-    private ParcelaDTO parcelaDoCronograma(CompraParcelada compra, int indice, LocalDate hoje, Map<Integer, LocalDate> pagamentos, List<ParcelaDTO> anteriores) {
+    private ParcelaResponseDTO parcelaDoCronograma(CompraParcelada compra, int indice, LocalDate hoje, Map<Integer, LocalDate> pagamentos, List<ParcelaResponseDTO> anteriores) {
         var cartao = compra.getCartao();
         var mes = YearMonth.from(compra.getPrimeiroMes()).plusMonths(indice);
         var dataVencimento = temCicloDefinido(cartao) ? vencimento(cartao, mes) : mes.atEndOfMonth();
         var vencida = dataVencimento.isBefore(hoje);
         var registrada = pagamentos.containsKey(indice + 1);
 
-        return new ParcelaDTO(
+        return new ParcelaResponseDTO(
                 indice + 1,
                 mes.toString(),
                 dataVencimento,
@@ -493,14 +492,14 @@ public class FaturaService {
                 registrada && !vencida);
     }
 
-    private void validarEmAberto(FaturaCartaoDTO fatura) {
+    private void validarEmAberto(FaturaCartaoResponseDTO fatura) {
         if (fatura.valorRestante().signum() == 0) {
             log.error("Essa fatura já está paga!");
             throw new FaturaJaPagaException("Essa fatura já está paga!");
         }
     }
 
-    private void validarComPagamento(FaturaCartaoDTO fatura, String id) {
+    private void validarComPagamento(FaturaCartaoResponseDTO fatura, String id) {
         if (fatura.valorPago().signum() == 0) {
             log.warn("Pagamento de fatura não encontrado! - ID: [{}]", id);
             throw new PagamentoDeFaturaNaoEncontradoException("Essa fatura não tem pagamento registrado!");
@@ -546,14 +545,14 @@ public class FaturaService {
         return !ultimaParcela.isBefore(mes);
     }
 
-    private SituacaoParcela situacaoDaParcela(boolean paga, List<ParcelaDTO> anteriores) {
+    private SituacaoParcela situacaoDaParcela(boolean paga, List<ParcelaResponseDTO> anteriores) {
         if (paga) return SituacaoParcela.PAGA;
 
         var atualJaDefinida = anteriores.stream().anyMatch(parcela -> parcela.situacao() != SituacaoParcela.PAGA);
         return atualJaDefinida ? SituacaoParcela.FUTURA : SituacaoParcela.ATUAL;
     }
 
-    private LocalDate dataDePagamento(ParcelaDTO parcela, Map<Integer, LocalDate> pagamentos) {
+    private LocalDate dataDePagamento(ParcelaResponseDTO parcela, Map<Integer, LocalDate> pagamentos) {
         var registrada = pagamentos.get(parcela.numero());
         return registrada != null && registrada.isBefore(parcela.dataVencimento()) ? registrada : parcela.dataVencimento();
     }

@@ -1,8 +1,8 @@
 package br.com.prismaapi.model.mapper.cartao;
 
-import br.com.prismaapi.model.dto.cartao.CartaoDTO;
-import br.com.prismaapi.model.dto.cartao.SalvarCartaoDTO;
-import br.com.prismaapi.model.dto.conta.OrigemDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoResponseDTO;
+import br.com.prismaapi.model.dto.conta.OrigemResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.mapper.texto.TextoMapper;
 import org.mapstruct.Mapper;
@@ -17,11 +17,11 @@ public interface CartaoMapper {
     @Mapping(target = "idConta", source = "cartao.conta.id")
     @Mapping(target = "nomeConta", source = "cartao.conta.nome")
     @Mapping(target = "limiteComprometido", source = "limiteComprometido")
-    CartaoDTO toDTO(Cartao cartao, BigDecimal limiteComprometido);
+    CartaoResponseDTO toDTO(Cartao cartao, BigDecimal limiteComprometido);
 
     @Mapping(target = "grupo", constant = "CARTAO")
     @Mapping(target = "tipoCartao", source = "tipo")
-    OrigemDTO toOrigemDTO(Cartao cartao);
+    OrigemResponseDTO toOrigemDTO(Cartao cartao);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "conta", ignore = true)
@@ -29,7 +29,7 @@ public interface CartaoMapper {
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "bandeira", qualifiedByName = "textoOuNulo")
     @Mapping(target = "ultimosDigitos", qualifiedByName = "textoOuNulo")
-    Cartao toEntity(SalvarCartaoDTO salvarCartaoDTO);
+    Cartao toEntity(CartaoRequestDTO cartaoRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "conta", ignore = true)
@@ -37,5 +37,5 @@ public interface CartaoMapper {
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "bandeira", qualifiedByName = "textoOuNulo")
     @Mapping(target = "ultimosDigitos", qualifiedByName = "textoOuNulo")
-    void updateEntity(SalvarCartaoDTO salvarCartaoDTO, @MappingTarget Cartao cartao);
+    void updateEntity(CartaoRequestDTO cartaoRequestDTO, @MappingTarget Cartao cartao);
 }

@@ -5,35 +5,33 @@ import br.com.prismaapi.enums.ClasseAtivo;
 import br.com.prismaapi.enums.MesDoAno;
 import br.com.prismaapi.enums.TipoMovimentacaoInvestimento;
 import br.com.prismaapi.exceptions.CadastroDeAcaoPorValorException;
-import br.com.prismaapi.exceptions.CodigoDaAcaoObrigatorioException;
 import br.com.prismaapi.exceptions.ContaVinculadaInexistenteException;
 import br.com.prismaapi.exceptions.DataAnteriorAUltimaAtualizacaoException;
 import br.com.prismaapi.exceptions.InvestimentoNaoEncontradoException;
 import br.com.prismaapi.exceptions.MovimentacaoIncompativelComInvestimentoException;
-import br.com.prismaapi.exceptions.QuantidadeDeAcoesObrigatoriaException;
 import br.com.prismaapi.exceptions.ResgateMaiorQueSaldoException;
 import br.com.prismaapi.exceptions.TaxasMaioresQueVendaException;
 import br.com.prismaapi.exceptions.TrocaDeClasseDeAcaoException;
 import br.com.prismaapi.exceptions.VendaMaiorQueQuantidadeException;
-import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoDTO;
-import br.com.prismaapi.model.dto.investimento.AlocacaoDTO;
-import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.CarteiraDTO;
-import br.com.prismaapi.model.dto.investimento.ExtratoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.InvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.PontoEvolucaoDTO;
-import br.com.prismaapi.model.dto.investimento.PosicaoDTO;
+import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.AcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AlocacaoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.AporteInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CarteiraResponseDTO;
+import br.com.prismaapi.model.dto.investimento.CompraAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CotacaoAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.ExtratoInvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.MovimentacaoInvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.PontoEvolucaoResponseDTO;
 import br.com.prismaapi.model.dto.investimento.PosicaoNaSerie;
-import br.com.prismaapi.model.dto.investimento.ReservaEmergenciaDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAporteInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCompraAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCotacaoAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarResgateInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarSaldoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarVendaAcaoDTO;
+import br.com.prismaapi.model.dto.investimento.PosicaoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.ReservaEmergenciaResponseDTO;
+import br.com.prismaapi.model.dto.investimento.ResgateInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.SaldoInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.VendaAcaoRequestDTO;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -64,7 +62,6 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -89,7 +86,7 @@ public class InvestimentoService {
 
     @Cacheable("investimentos")
     @Transactional(readOnly = true)
-    public CarteiraDTO resumirCarteira() {
+    public CarteiraResponseDTO resumirCarteira() {
         log.info("Resumindo a carteira de investimentos...");
         var hoje = LocalDate.now();
         var investimentos = investimentoRepository.findAll();
@@ -102,12 +99,12 @@ public class InvestimentoService {
         var historico = pontosDaCarteira(series.values(), janela(primeiraData(series.values(), hoje), hoje), hoje);
         var valorDoMesAnterior = historico.get(historico.size() - 2).valor();
 
-        return new CarteiraDTO(
+        return new CarteiraResponseDTO(
                 aportado,
                 valorAtual,
                 rendimento,
                 ValorUtil.fracao(rendimento, aportado),
-                VariacaoDTO.entre(valorAtual, valorDoMesAnterior),
+                VariacaoResponseDTO.entre(valorAtual, valorDoMesAnterior),
                 reserva(investimentos),
                 alocacao(investimentos, valorAtual),
                 historico,
@@ -115,14 +112,14 @@ public class InvestimentoService {
     }
 
     @Transactional(readOnly = true)
-    public List<PontoEvolucaoDTO> evolucaoNosMeses(List<YearMonth> meses) {
+    public List<PontoEvolucaoResponseDTO> evolucaoNosMeses(List<YearMonth> meses) {
         var fim = meses.stream().map(YearMonth::atEndOfMonth).max(Comparator.naturalOrder()).orElseGet(LocalDate::now);
         return pontosDaCarteira(seriesPorInvestimento(fim).values(), meses, LocalDate.now());
     }
 
     @Cacheable("investimentos")
     @Transactional(readOnly = true)
-    public ExtratoInvestimentoDTO buscarExtrato(UUID id) {
+    public ExtratoInvestimentoResponseDTO buscarExtrato(UUID id) {
         log.info("Buscando o extrato do investimento... - ID: [{}]", id);
         var hoje = LocalDate.now();
         var investimento = buscar(id);
@@ -130,7 +127,7 @@ public class InvestimentoService {
         var valorDaCarteira = ValorUtil.dinheiro(investimentoRepository.resumirCarteira().valorAtual());
         var aportes = aportes(serie);
 
-        return new ExtratoInvestimentoDTO(
+        return new ExtratoInvestimentoResponseDTO(
                 posicao(investimento, valorDaCarteira),
                 aportes.size(),
                 aportes.isEmpty() ? null : aportes.getLast().data(),
@@ -140,141 +137,141 @@ public class InvestimentoService {
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvar(SalvarInvestimentoDTO salvarInvestimentoDTO) {
-        log.info("Salvando o investimento... - Nome: {}", salvarInvestimentoDTO.nome());
+    public InvestimentoResponseDTO salvar(InvestimentoRequestDTO investimentoRequestDTO) {
+        log.info("Salvando o investimento... - Nome: {}", investimentoRequestDTO.nome());
         contaRepository.travarSaldos();
 
-        recusarAcaoPorValor(salvarInvestimentoDTO);
+        recusarAcaoPorValor(investimentoRequestDTO);
 
-        var investimento = investimentoRepository.save(investimentoMapper.toEntity(salvarInvestimentoDTO));
-        var conta = buscarConta(salvarInvestimentoDTO.idConta());
+        var investimento = investimentoRepository.save(investimentoMapper.toEntity(investimentoRequestDTO));
+        var conta = buscarConta(investimentoRequestDTO.idConta());
 
-        return atualizarPosicao(investimento, movimentacoesDoCadastro(investimento, salvarInvestimentoDTO, conta));
+        return atualizarPosicao(investimento, movimentacoesDoCadastro(investimento, investimentoRequestDTO, conta));
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarAcao(SalvarAcaoDTO salvarAcaoDTO) {
-        log.info("Salvando a ação... - Código: {}", salvarAcaoDTO.codigo());
+    public InvestimentoResponseDTO salvarAcao(AcaoRequestDTO acaoRequestDTO) {
+        log.info("Salvando a ação... - Código: {}", acaoRequestDTO.codigo());
         contaRepository.travarSaldos();
 
-        var investimento = investimentoRepository.save(investimentoMapper.toEntity(salvarAcaoDTO, codigoDaAcao(salvarAcaoDTO.codigo())));
-        var conta = buscarConta(salvarAcaoDTO.idConta());
+        var investimento = investimentoRepository.save(investimentoMapper.toEntity(acaoRequestDTO));
+        var conta = buscarConta(acaoRequestDTO.idConta());
 
-        return atualizarPosicao(investimento, movimentacoesDaAcao(investimento, salvarAcaoDTO, conta));
+        return atualizarPosicao(investimento, movimentacoesDaAcao(investimento, acaoRequestDTO, conta));
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO atualizar(UUID id, AtualizarInvestimentoDTO atualizarInvestimentoDTO) {
+    public InvestimentoResponseDTO atualizar(UUID id, AtualizarInvestimentoRequestDTO atualizarInvestimentoRequestDTO) {
         log.info("Atualizando o investimento... - ID: [{}]", id);
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
-        validarClasse(investimento, atualizarInvestimentoDTO.classeAtivo());
+        validarClasse(investimento, atualizarInvestimentoRequestDTO.classeAtivo());
 
-        investimentoMapper.updateEntity(atualizarInvestimentoDTO, investimento);
+        investimentoMapper.updateEntity(atualizarInvestimentoRequestDTO, investimento);
 
-        if (investimento.getClasseAtivo() != ClasseAtivo.ACOES) return paraDTO(investimento);
+        if (investimento.getClasseAtivo() != ClasseAtivo.ACOES || investimento.getQuantidade() != null) return paraDTO(investimento);
 
-        return atualizarAcao(investimento, atualizarInvestimentoDTO);
+        return converterParaQuantidade(investimento, atualizarInvestimentoRequestDTO.quantidade());
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarAporte(UUID id, SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO) {
-        log.info("Salvando o aporte do investimento... - ID: [{}] - Data: {}", id, salvarAporteInvestimentoDTO.data());
+    public InvestimentoResponseDTO salvarAporte(UUID id, AporteInvestimentoRequestDTO aporteInvestimentoRequestDTO) {
+        log.info("Salvando o aporte do investimento... - ID: [{}] - Data: {}", id, aporteInvestimentoRequestDTO.data());
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
         validarPorValor(investimento);
-        validarData(investimento, salvarAporteInvestimentoDTO.data(), "do aporte");
-        var conta = buscarConta(salvarAporteInvestimentoDTO.idConta());
+        validarData(investimento, aporteInvestimentoRequestDTO.data(), "do aporte");
+        var conta = buscarConta(aporteInvestimentoRequestDTO.idConta());
 
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarAporteInvestimentoDTO), conta);
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(aporteInvestimentoRequestDTO), conta);
 
         return atualizarPosicao(investimento);
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarResgate(UUID id, SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO) {
-        log.info("Salvando o resgate do investimento... - ID: [{}] - Data: {}", id, salvarResgateInvestimentoDTO.data());
+    public InvestimentoResponseDTO salvarResgate(UUID id, ResgateInvestimentoRequestDTO resgateInvestimentoRequestDTO) {
+        log.info("Salvando o resgate do investimento... - ID: [{}] - Data: {}", id, resgateInvestimentoRequestDTO.data());
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
         validarPorValor(investimento);
-        validarData(investimento, salvarResgateInvestimentoDTO.data(), "do resgate");
-        validarResgate(investimento, salvarResgateInvestimentoDTO.valor());
-        var conta = buscarConta(salvarResgateInvestimentoDTO.idConta());
+        validarData(investimento, resgateInvestimentoRequestDTO.data(), "do resgate");
+        validarResgate(investimento, resgateInvestimentoRequestDTO.valor());
+        var conta = buscarConta(resgateInvestimentoRequestDTO.idConta());
 
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarResgateInvestimentoDTO), conta);
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(resgateInvestimentoRequestDTO), conta);
 
         return atualizarPosicao(investimento);
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarSaldo(UUID id, SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO) {
-        log.info("Salvando o saldo do investimento... - ID: [{}] - Data: {}", id, salvarSaldoInvestimentoDTO.data());
+    public InvestimentoResponseDTO salvarSaldo(UUID id, SaldoInvestimentoRequestDTO saldoInvestimentoRequestDTO) {
+        log.info("Salvando o saldo do investimento... - ID: [{}] - Data: {}", id, saldoInvestimentoRequestDTO.data());
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
         validarPorValor(investimento);
-        validarData(investimento, salvarSaldoInvestimentoDTO.data(), "do saldo");
+        validarData(investimento, saldoInvestimentoRequestDTO.data(), "do saldo");
 
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarSaldoInvestimentoDTO), null);
-
-        return atualizarPosicao(investimento);
-    }
-
-    @Transactional
-    @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarCompra(UUID id, SalvarCompraAcaoDTO salvarCompraAcaoDTO) {
-        log.info("Salvando a compra de ações... - ID: [{}] - Data: {}", id, salvarCompraAcaoDTO.data());
-        contaRepository.travarSaldos();
-
-        var investimento = buscar(id);
-        validarPorQuantidade(investimento);
-        validarData(investimento, salvarCompraAcaoDTO.data(), "da compra");
-        var conta = buscarConta(salvarCompraAcaoDTO.idConta());
-        var custo = custoDaCompra(salvarCompraAcaoDTO.quantidade(), salvarCompraAcaoDTO.precoUnitario(), salvarCompraAcaoDTO.taxas());
-
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarCompraAcaoDTO, custo), conta);
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(saldoInvestimentoRequestDTO), null);
 
         return atualizarPosicao(investimento);
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarVenda(UUID id, SalvarVendaAcaoDTO salvarVendaAcaoDTO) {
-        log.info("Salvando a venda de ações... - ID: [{}] - Data: {}", id, salvarVendaAcaoDTO.data());
+    public InvestimentoResponseDTO salvarCompra(UUID id, CompraAcaoRequestDTO compraAcaoRequestDTO) {
+        log.info("Salvando a compra de ações... - ID: [{}] - Data: {}", id, compraAcaoRequestDTO.data());
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
         validarPorQuantidade(investimento);
-        validarData(investimento, salvarVendaAcaoDTO.data(), "da venda");
-        validarVenda(investimento, salvarVendaAcaoDTO.quantidade());
-        var conta = buscarConta(salvarVendaAcaoDTO.idConta());
-        var valor = valorDaVenda(salvarVendaAcaoDTO.quantidade(), salvarVendaAcaoDTO.precoUnitario(), salvarVendaAcaoDTO.taxas());
+        validarData(investimento, compraAcaoRequestDTO.data(), "da compra");
+        var conta = buscarConta(compraAcaoRequestDTO.idConta());
+        var custo = custoDaCompra(compraAcaoRequestDTO.quantidade(), compraAcaoRequestDTO.precoUnitario(), compraAcaoRequestDTO.taxas());
 
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarVendaAcaoDTO, valor), conta);
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(compraAcaoRequestDTO, custo), conta);
 
         return atualizarPosicao(investimento);
     }
 
     @Transactional
     @LimparCachesDeInvestimento
-    public InvestimentoDTO salvarCotacao(UUID id, SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO) {
-        log.info("Salvando a cotação da ação... - ID: [{}] - Data: {}", id, salvarCotacaoAcaoDTO.data());
+    public InvestimentoResponseDTO salvarVenda(UUID id, VendaAcaoRequestDTO vendaAcaoRequestDTO) {
+        log.info("Salvando a venda de ações... - ID: [{}] - Data: {}", id, vendaAcaoRequestDTO.data());
         contaRepository.travarSaldos();
 
         var investimento = buscar(id);
         validarPorQuantidade(investimento);
-        validarData(investimento, salvarCotacaoAcaoDTO.data(), "da cotação");
-        var saldo = ValorUtil.dinheiro(investimento.getQuantidade().multiply(salvarCotacaoAcaoDTO.cotacao()));
+        validarData(investimento, vendaAcaoRequestDTO.data(), "da venda");
+        validarVenda(investimento, vendaAcaoRequestDTO.quantidade());
+        var conta = buscarConta(vendaAcaoRequestDTO.idConta());
+        var valor = valorDaVenda(vendaAcaoRequestDTO.quantidade(), vendaAcaoRequestDTO.precoUnitario(), vendaAcaoRequestDTO.taxas());
 
-        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(salvarCotacaoAcaoDTO, saldo), null);
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(vendaAcaoRequestDTO, valor), conta);
+
+        return atualizarPosicao(investimento);
+    }
+
+    @Transactional
+    @LimparCachesDeInvestimento
+    public InvestimentoResponseDTO salvarCotacao(UUID id, CotacaoAcaoRequestDTO cotacaoAcaoRequestDTO) {
+        log.info("Salvando a cotação da ação... - ID: [{}] - Data: {}", id, cotacaoAcaoRequestDTO.data());
+        contaRepository.travarSaldos();
+
+        var investimento = buscar(id);
+        validarPorQuantidade(investimento);
+        validarData(investimento, cotacaoAcaoRequestDTO.data(), "da cotação");
+        var saldo = ValorUtil.dinheiro(investimento.getQuantidade().multiply(cotacaoAcaoRequestDTO.cotacao()));
+
+        movimentar(investimento, movimentacaoInvestimentoMapper.toEntity(cotacaoAcaoRequestDTO, saldo), null);
 
         return atualizarPosicao(investimento);
     }
@@ -312,39 +309,31 @@ public class InvestimentoService {
                 });
     }
 
-    private List<MovimentacaoInvestimento> movimentacoesDoCadastro(Investimento investimento, SalvarInvestimentoDTO salvarInvestimentoDTO, Conta conta) {
+    private List<MovimentacaoInvestimento> movimentacoesDoCadastro(Investimento investimento, InvestimentoRequestDTO investimentoRequestDTO, Conta conta) {
         var movimentacoes = new ArrayList<MovimentacaoInvestimento>();
-        movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toAplicacaoInicial(salvarInvestimentoDTO), conta));
+        movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toAplicacaoInicial(investimentoRequestDTO), conta));
 
-        if (salvarInvestimentoDTO.valorAtual().compareTo(salvarInvestimentoDTO.aportado()) != 0) {
-            movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toSaldoDoCadastro(salvarInvestimentoDTO, LocalDate.now()), null));
+        if (investimentoRequestDTO.valorAtual().compareTo(investimentoRequestDTO.aportado()) != 0) {
+            movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toSaldoDoCadastro(investimentoRequestDTO, LocalDate.now()), null));
         }
 
         return movimentacoes;
     }
 
-    private List<MovimentacaoInvestimento> movimentacoesDaAcao(Investimento investimento, SalvarAcaoDTO salvarAcaoDTO, Conta conta) {
-        var custo = custoDaCompra(salvarAcaoDTO.quantidade(), salvarAcaoDTO.precoUnitario(), salvarAcaoDTO.taxas());
+    private List<MovimentacaoInvestimento> movimentacoesDaAcao(Investimento investimento, AcaoRequestDTO acaoRequestDTO, Conta conta) {
+        var custo = custoDaCompra(acaoRequestDTO.quantidade(), acaoRequestDTO.precoUnitario(), acaoRequestDTO.taxas());
         var movimentacoes = new ArrayList<MovimentacaoInvestimento>();
-        movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toPrimeiraCompra(salvarAcaoDTO, custo), conta));
+        movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toPrimeiraCompra(acaoRequestDTO, custo), conta));
 
-        if (salvarAcaoDTO.cotacao() != null && salvarAcaoDTO.cotacao().compareTo(salvarAcaoDTO.precoUnitario()) != 0) {
-            var saldo = ValorUtil.dinheiro(salvarAcaoDTO.quantidade().multiply(salvarAcaoDTO.cotacao()));
-            movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toCotacaoDoCadastro(salvarAcaoDTO, saldo, LocalDate.now()), null));
+        if (acaoRequestDTO.cotacao() != null && acaoRequestDTO.cotacao().compareTo(acaoRequestDTO.precoUnitario()) != 0) {
+            var saldo = ValorUtil.dinheiro(acaoRequestDTO.quantidade().multiply(acaoRequestDTO.cotacao()));
+            movimentacoes.add(movimentar(investimento, movimentacaoInvestimentoMapper.toCotacaoDoCadastro(acaoRequestDTO, saldo, LocalDate.now()), null));
         }
 
         return movimentacoes;
     }
 
-    private InvestimentoDTO atualizarAcao(Investimento investimento, AtualizarInvestimentoDTO atualizarInvestimentoDTO) {
-        investimento.setCodigo(codigoDaAcao(atualizarInvestimentoDTO.codigo()));
-
-        if (investimento.getQuantidade() != null) return paraDTO(investimento);
-
-        return converterParaQuantidade(investimento, quantidadeDaAcao(atualizarInvestimentoDTO.quantidade()));
-    }
-
-    private InvestimentoDTO converterParaQuantidade(Investimento investimento, BigDecimal quantidade) {
+    private InvestimentoResponseDTO converterParaQuantidade(Investimento investimento, BigDecimal quantidade) {
         var saldo = investimento.getValorAtual();
         var cotacao = saldo.divide(quantidade, 2, RoundingMode.HALF_UP);
 
@@ -377,11 +366,11 @@ public class InvestimentoService {
         lancamentoRepository.save(lancamento);
     }
 
-    private InvestimentoDTO atualizarPosicao(Investimento investimento) {
+    private InvestimentoResponseDTO atualizarPosicao(Investimento investimento) {
         return atualizarPosicao(investimento, movimentacaoInvestimentoRepository.findByInvestimentoId(investimento.getId()));
     }
 
-    private InvestimentoDTO atualizarPosicao(Investimento investimento, List<MovimentacaoInvestimento> movimentacoes) {
+    private InvestimentoResponseDTO atualizarPosicao(Investimento investimento, List<MovimentacaoInvestimento> movimentacoes) {
         var serie = serie(movimentacoes);
 
         investimentoMapper.atualizarPosicao(serie.getFirst(), serie.getLast(), cotacaoAtual(serie), investimento);
@@ -389,11 +378,11 @@ public class InvestimentoService {
         return paraDTO(investimento);
     }
 
-    private InvestimentoDTO paraDTO(Investimento investimento) {
+    private InvestimentoResponseDTO paraDTO(Investimento investimento) {
         return investimentoMapper.toDTO(investimento, precoMedio(investimento));
     }
 
-    private Map<UUID, List<MovimentacaoInvestimentoDTO>> seriesPorInvestimento(LocalDate fim) {
+    private Map<UUID, List<MovimentacaoInvestimentoResponseDTO>> seriesPorInvestimento(LocalDate fim) {
         return movimentacaoInvestimentoRepository.buscarComContaAte(fim)
                 .stream()
                 .collect(Collectors.groupingBy(
@@ -401,9 +390,9 @@ public class InvestimentoService {
                         Collectors.collectingAndThen(Collectors.toList(), this::serie)));
     }
 
-    private List<MovimentacaoInvestimentoDTO> serie(List<MovimentacaoInvestimento> movimentacoes) {
+    private List<MovimentacaoInvestimentoResponseDTO> serie(List<MovimentacaoInvestimento> movimentacoes) {
         var posicao = PosicaoNaSerie.inicial();
-        var serie = new ArrayList<MovimentacaoInvestimentoDTO>();
+        var serie = new ArrayList<MovimentacaoInvestimentoResponseDTO>();
 
         for (var movimentacao : movimentacoes.stream().sorted(ORDEM_DA_SERIE).toList()) {
             var saldoAnterior = posicao.saldo();
@@ -474,30 +463,30 @@ public class InvestimentoService {
         SaldoUtil.movimentar(lancamento.getContaDestino(), lancamento.getValor().negate());
     }
 
-    private List<MovimentacaoInvestimentoDTO> aportes(List<MovimentacaoInvestimentoDTO> serie) {
+    private List<MovimentacaoInvestimentoResponseDTO> aportes(List<MovimentacaoInvestimentoResponseDTO> serie) {
         return serie.stream()
                 .filter(movimentacao -> movimentacao.tipo() == TipoMovimentacaoInvestimento.APORTE)
                 .toList();
     }
 
-    private List<PontoEvolucaoDTO> evolucao(List<MovimentacaoInvestimentoDTO> serie, LocalDate hoje) {
+    private List<PontoEvolucaoResponseDTO> evolucao(List<MovimentacaoInvestimentoResponseDTO> serie, LocalDate hoje) {
         return janela(serie.getFirst().data(), hoje)
                 .stream()
                 .map(mes -> ponto(List.of(serie), mes, hoje))
                 .toList();
     }
 
-    private LocalDate primeiraData(Collection<List<MovimentacaoInvestimentoDTO>> series, LocalDate hoje) {
+    private LocalDate primeiraData(Collection<List<MovimentacaoInvestimentoResponseDTO>> series, LocalDate hoje) {
         return series.stream()
                 .map(serie -> serie.getFirst().data())
                 .min(Comparator.naturalOrder())
                 .orElse(hoje);
     }
 
-    private BigDecimal cotacaoAtual(List<MovimentacaoInvestimentoDTO> serie) {
+    private BigDecimal cotacaoAtual(List<MovimentacaoInvestimentoResponseDTO> serie) {
         return serie.reversed()
                 .stream()
-                .map(MovimentacaoInvestimentoDTO::precoUnitario)
+                .map(MovimentacaoInvestimentoResponseDTO::precoUnitario)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -509,13 +498,13 @@ public class InvestimentoService {
         return investimento.getAportado().divide(investimento.getQuantidade(), 2, RoundingMode.HALF_UP);
     }
 
-    private List<PontoEvolucaoDTO> pontosDaCarteira(Collection<List<MovimentacaoInvestimentoDTO>> series, List<YearMonth> meses, LocalDate hoje) {
+    private List<PontoEvolucaoResponseDTO> pontosDaCarteira(Collection<List<MovimentacaoInvestimentoResponseDTO>> series, List<YearMonth> meses, LocalDate hoje) {
         return meses.stream()
                 .map(mes -> ponto(series, mes, hoje))
                 .toList();
     }
 
-    private PontoEvolucaoDTO ponto(Collection<List<MovimentacaoInvestimentoDTO>> series, YearMonth mes, LocalDate hoje) {
+    private PontoEvolucaoResponseDTO ponto(Collection<List<MovimentacaoInvestimentoResponseDTO>> series, YearMonth mes, LocalDate hoje) {
         var fechamento = mes.equals(YearMonth.from(hoje)) ? hoje : mes.atEndOfMonth();
         var aportado = BigDecimal.ZERO;
         var valor = BigDecimal.ZERO;
@@ -531,7 +520,7 @@ public class InvestimentoService {
             }
         }
 
-        return new PontoEvolucaoDTO(MesDoAno.rotulo(mes), mes, ValorUtil.dinheiro(aportado), ValorUtil.dinheiro(valor));
+        return new PontoEvolucaoResponseDTO(MesDoAno.rotulo(mes), mes, ValorUtil.dinheiro(aportado), ValorUtil.dinheiro(valor));
     }
 
     private List<YearMonth> janela(LocalDate primeiraData, LocalDate hoje) {
@@ -575,8 +564,8 @@ public class InvestimentoService {
         return valor;
     }
 
-    private void recusarAcaoPorValor(SalvarInvestimentoDTO salvarInvestimentoDTO) {
-        if (salvarInvestimentoDTO.classeAtivo() == ClasseAtivo.ACOES) {
+    private void recusarAcaoPorValor(InvestimentoRequestDTO investimentoRequestDTO) {
+        if (investimentoRequestDTO.classeAtivo() == ClasseAtivo.ACOES) {
             log.error("Ações são cadastradas pela quantidade e pelo preço por ação!");
             throw new CadastroDeAcaoPorValorException("Ações são cadastradas pela quantidade e pelo preço por ação!");
         }
@@ -617,24 +606,6 @@ public class InvestimentoService {
         }
     }
 
-    private String codigoDaAcao(String codigo) {
-        if (codigo == null || codigo.isBlank()) {
-            log.error("Informe o código da ação, como PETR4!");
-            throw new CodigoDaAcaoObrigatorioException("Informe o código da ação, como PETR4!");
-        }
-
-        return codigo.toUpperCase(Locale.ROOT);
-    }
-
-    private BigDecimal quantidadeDaAcao(BigDecimal quantidade) {
-        if (quantidade == null) {
-            log.error("Informe quantas ações você tem para acompanhar a cotação!");
-            throw new QuantidadeDeAcoesObrigatoriaException("Informe quantas ações você tem para acompanhar a cotação!");
-        }
-
-        return quantidade;
-    }
-
     private void validarResgate(Investimento investimento, BigDecimal valor) {
         if (valor.compareTo(investimento.getValorAtual()) > 0) {
             var saldo = String.format(TextoUtil.PT_BR, "%,.2f", investimento.getValorAtual());
@@ -653,7 +624,7 @@ public class InvestimentoService {
         }
     }
 
-    private ReservaEmergenciaDTO reserva(List<Investimento> investimentos) {
+    private ReservaEmergenciaResponseDTO reserva(List<Investimento> investimentos) {
         var reservas = investimentos.stream()
                 .filter(investimento -> Boolean.TRUE.equals(investimento.getReservaEmergencia()))
                 .toList();
@@ -661,24 +632,24 @@ public class InvestimentoService {
         var aportado = somar(reservas, Investimento::getAportado);
         var valorAtual = somar(reservas, Investimento::getValorAtual);
 
-        return new ReservaEmergenciaDTO(aportado, valorAtual, valorAtual.subtract(aportado), reservas.size());
+        return new ReservaEmergenciaResponseDTO(aportado, valorAtual, valorAtual.subtract(aportado), reservas.size());
     }
 
-    private List<AlocacaoDTO> alocacao(List<Investimento> investimentos, BigDecimal valorDaCarteira) {
+    private List<AlocacaoResponseDTO> alocacao(List<Investimento> investimentos, BigDecimal valorDaCarteira) {
         return investimentos.stream()
                 .collect(Collectors.groupingBy(Investimento::getClasseAtivo, () -> new EnumMap<>(ClasseAtivo.class), Collectors.toList()))
                 .entrySet()
                 .stream()
                 .map(classe -> alocacaoDaClasse(classe.getKey(), classe.getValue(), valorDaCarteira))
-                .sorted(Comparator.comparing(AlocacaoDTO::valorAtual, Comparator.reverseOrder()))
+                .sorted(Comparator.comparing(AlocacaoResponseDTO::valorAtual, Comparator.reverseOrder()))
                 .toList();
     }
 
-    private AlocacaoDTO alocacaoDaClasse(ClasseAtivo classe, List<Investimento> investimentos, BigDecimal valorDaCarteira) {
+    private AlocacaoResponseDTO alocacaoDaClasse(ClasseAtivo classe, List<Investimento> investimentos, BigDecimal valorDaCarteira) {
         var aportado = somar(investimentos, Investimento::getAportado);
         var valorAtual = somar(investimentos, Investimento::getValorAtual);
 
-        return new AlocacaoDTO(
+        return new AlocacaoResponseDTO(
                 classe,
                 aportado,
                 valorAtual,
@@ -687,17 +658,17 @@ public class InvestimentoService {
                 investimentos.size());
     }
 
-    private List<PosicaoDTO> posicoes(List<Investimento> investimentos, BigDecimal valorDaCarteira) {
+    private List<PosicaoResponseDTO> posicoes(List<Investimento> investimentos, BigDecimal valorDaCarteira) {
         return investimentos.stream()
                 .sorted(MAIOR_VALOR_PRIMEIRO)
                 .map(investimento -> posicao(investimento, valorDaCarteira))
                 .toList();
     }
 
-    private PosicaoDTO posicao(Investimento investimento, BigDecimal valorDaCarteira) {
+    private PosicaoResponseDTO posicao(Investimento investimento, BigDecimal valorDaCarteira) {
         var rendimento = investimento.getValorAtual().subtract(investimento.getAportado());
 
-        return new PosicaoDTO(
+        return new PosicaoResponseDTO(
                 paraDTO(investimento),
                 rendimento,
                 ValorUtil.fracao(rendimento, investimento.getAportado()),

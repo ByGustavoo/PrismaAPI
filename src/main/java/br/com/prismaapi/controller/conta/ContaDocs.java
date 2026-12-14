@@ -1,9 +1,9 @@
 package br.com.prismaapi.controller.conta;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.conta.ContaDTO;
-import br.com.prismaapi.model.dto.conta.OrigemDTO;
-import br.com.prismaapi.model.dto.conta.SalvarContaDTO;
+import br.com.prismaapi.model.dto.conta.ContaRequestDTO;
+import br.com.prismaapi.model.dto.conta.ContaResponseDTO;
+import br.com.prismaapi.model.dto.conta.OrigemResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -39,7 +38,7 @@ public interface ContaDocs {
 
                     Conta inativa continua na lista: ela sai do saldo total e dos seletores de \
                     lançamento, mas o histórico dela segue legível.""")
-    ResponseEntity<List<ContaDTO>> listarContas();
+    ResponseEntity<List<ContaResponseDTO>> listarContas();
 
     @GetMapping("/origens")
     @ApiResponses(value = {
@@ -59,7 +58,7 @@ public interface ContaDocs {
 
                     Só entram registros ativos. O cartão de débito fica de fora, porque ele é apenas \
                     o meio de acessar a conta, que já está na lista.""")
-    ResponseEntity<List<OrigemDTO>> listarOrigens();
+    ResponseEntity<List<OrigemResponseDTO>> listarOrigens();
 
     @PostMapping
     @Operation(
@@ -88,7 +87,7 @@ public interface ContaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<ContaDTO> salvarConta(@RequestBody @Valid SalvarContaDTO salvarContaDTO);
+    ResponseEntity<ContaResponseDTO> salvarConta(@RequestBody ContaRequestDTO contaRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -119,11 +118,11 @@ public interface ContaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<ContaDTO> atualizarConta(
+    ResponseEntity<ContaResponseDTO> atualizarConta(
             @Parameter(description = "Id da conta")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarContaDTO salvarContaDTO);
+            @RequestBody ContaRequestDTO contaRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

@@ -2,15 +2,15 @@ package br.com.prismaapi.service.investimento;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.ClasseAtivo;
-import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAporteInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCompraAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCotacaoAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarResgateInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarSaldoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarVendaAcaoDTO;
+import br.com.prismaapi.model.dto.investimento.AcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AporteInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CompraAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CotacaoAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.ResgateInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.SaldoInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.VendaAcaoRequestDTO;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.investimento.InvestimentoRepository;
 import org.junit.jupiter.api.Assertions;
@@ -57,7 +57,7 @@ class InvestimentoServiceTest extends AbstractTest {
 
     @Test
     void salvarTest() {
-        var salvarInvestimentoDTO = new SalvarInvestimentoDTO(
+        var investimentoRequestDTO = new InvestimentoRequestDTO(
                 "Tesouro IPCA+ 2035",
                 ClasseAtivo.TESOURO,
                 "Corretora Prisma",
@@ -68,13 +68,13 @@ class InvestimentoServiceTest extends AbstractTest {
                 null,
                 "Aposentadoria.");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvar(salvarInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvar(investimentoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
     @Test
     void salvarAcaoTest() {
-        var salvarAcaoDTO = new SalvarAcaoDTO(
+        var acaoRequestDTO = new AcaoRequestDTO(
                 "itub4",
                 "Itaú Unibanco",
                 "Corretora Prisma",
@@ -87,7 +87,7 @@ class InvestimentoServiceTest extends AbstractTest {
                 null,
                 "Bancos pagam bons dividendos.");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarAcao(salvarAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarAcao(acaoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -95,7 +95,7 @@ class InvestimentoServiceTest extends AbstractTest {
     void atualizarTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Bitcoin")).getId();
 
-        var atualizarInvestimentoDTO = new AtualizarInvestimentoDTO(
+        var atualizarInvestimentoRequestDTO = new AtualizarInvestimentoRequestDTO(
                 "Bitcoin",
                 null,
                 ClasseAtivo.CRIPTO,
@@ -104,7 +104,7 @@ class InvestimentoServiceTest extends AbstractTest {
                 null,
                 "Posição de longo prazo.");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.atualizar(idInvestimento, atualizarInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.atualizar(idInvestimento, atualizarInvestimentoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -114,13 +114,13 @@ class InvestimentoServiceTest extends AbstractTest {
 
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
 
-        var salvarAporteInvestimentoDTO = new SalvarAporteInvestimentoDTO(
+        var aporteInvestimentoRequestDTO = new AporteInvestimentoRequestDTO(
                 new BigDecimal("500.00"),
                 LocalDate.now(),
                 idConta,
                 "Aporte mensal");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarAporte(idInvestimento, salvarAporteInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarAporte(idInvestimento, aporteInvestimentoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -129,13 +129,13 @@ class InvestimentoServiceTest extends AbstractTest {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
-        var salvarResgateInvestimentoDTO = new SalvarResgateInvestimentoDTO(
+        var resgateInvestimentoRequestDTO = new ResgateInvestimentoRequestDTO(
                 new BigDecimal("1000.00"),
                 LocalDate.now(),
                 idConta,
                 "Conserto do carro");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarResgate(idInvestimento, salvarResgateInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarResgate(idInvestimento, resgateInvestimentoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -143,12 +143,12 @@ class InvestimentoServiceTest extends AbstractTest {
     void salvarSaldoTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Tesouro Selic 2029")).getId();
 
-        var salvarSaldoInvestimentoDTO = new SalvarSaldoInvestimentoDTO(
+        var saldoInvestimentoRequestDTO = new SaldoInvestimentoRequestDTO(
                 new BigDecimal("12500.00"),
                 LocalDate.now(),
                 "Extrato do mês");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarSaldo(idInvestimento, salvarSaldoInvestimentoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarSaldo(idInvestimento, saldoInvestimentoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -157,7 +157,7 @@ class InvestimentoServiceTest extends AbstractTest {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        var salvarCompraAcaoDTO = new SalvarCompraAcaoDTO(
+        var compraAcaoRequestDTO = new CompraAcaoRequestDTO(
                 new BigDecimal("20"),
                 new BigDecimal("37.40"),
                 new BigDecimal("1.90"),
@@ -165,7 +165,7 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Aproveitando a queda");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCompra(idInvestimento, salvarCompraAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCompra(idInvestimento, compraAcaoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -174,7 +174,7 @@ class InvestimentoServiceTest extends AbstractTest {
         var idConta = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        var salvarVendaAcaoDTO = new SalvarVendaAcaoDTO(
+        var vendaAcaoRequestDTO = new VendaAcaoRequestDTO(
                 new BigDecimal("30"),
                 new BigDecimal("38.00"),
                 new BigDecimal("1.90"),
@@ -182,7 +182,7 @@ class InvestimentoServiceTest extends AbstractTest {
                 idConta,
                 "Realizando lucro");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarVenda(idInvestimento, salvarVendaAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarVenda(idInvestimento, vendaAcaoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 
@@ -190,12 +190,12 @@ class InvestimentoServiceTest extends AbstractTest {
     void salvarCotacaoTest() {
         var idInvestimento = buscar(investimentoRepository, investimento -> investimento.getNome().equals("Petrobras")).getId();
 
-        var salvarCotacaoAcaoDTO = new SalvarCotacaoAcaoDTO(
+        var cotacaoAcaoRequestDTO = new CotacaoAcaoRequestDTO(
                 new BigDecimal("36.75"),
                 LocalDate.now(),
                 "Home broker");
 
-        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCotacao(idInvestimento, salvarCotacaoAcaoDTO));
+        var investimento = Assertions.assertDoesNotThrow(() -> investimentoService.salvarCotacao(idInvestimento, cotacaoAcaoRequestDTO));
         Assertions.assertNotNull(investimento);
     }
 

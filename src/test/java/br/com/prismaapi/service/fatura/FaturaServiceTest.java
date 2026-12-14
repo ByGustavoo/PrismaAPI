@@ -3,6 +3,7 @@ package br.com.prismaapi.service.fatura;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoCartao;
+import br.com.prismaapi.model.dto.fatura.FiltroFaturaRequestDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
@@ -35,7 +36,7 @@ class FaturaServiceTest extends AbstractTest {
 
     @Test
     void listarTest() {
-        var faturas = Assertions.assertDoesNotThrow(() -> faturaService.listar(null, YearMonth.now().minusMonths(1), YearMonth.now().plusMonths(1)));
+        var faturas = Assertions.assertDoesNotThrow(() -> faturaService.listar(new FiltroFaturaRequestDTO(null, YearMonth.now().minusMonths(1), YearMonth.now().plusMonths(1))));
         Assertions.assertNotNull(faturas);
     }
 

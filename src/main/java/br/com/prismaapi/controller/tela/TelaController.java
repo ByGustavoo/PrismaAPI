@@ -1,6 +1,7 @@
 package br.com.prismaapi.controller.tela;
 
-import br.com.prismaapi.model.dto.tela.TelasOcultasDTO;
+import br.com.prismaapi.model.dto.tela.TelasOcultasRequestDTO;
+import br.com.prismaapi.model.dto.tela.TelasOcultasResponseDTO;
 import br.com.prismaapi.service.tela.TelaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,12 +16,12 @@ public class TelaController implements TelaDocs {
     private final TelaService telaService;
 
     @Override
-    public ResponseEntity<TelasOcultasDTO> buscarTelasOcultas() {
+    public ResponseEntity<TelasOcultasResponseDTO> buscarTelasOcultas() {
         return ResponseEntity.ok(telaService.buscarOcultas());
     }
 
     @Override
-    public ResponseEntity<TelasOcultasDTO> atualizarTelasOcultas(TelasOcultasDTO telasOcultasDTO) {
-        return ResponseEntity.ok(telaService.atualizarOcultas(telasOcultasDTO));
+    public ResponseEntity<TelasOcultasResponseDTO> atualizarTelasOcultas(TelasOcultasRequestDTO telasOcultasRequestDTO) {
+        return ResponseEntity.ok(telaService.atualizarOcultas(telasOcultasRequestDTO));
     }
 }

@@ -1,8 +1,8 @@
 package br.com.prismaapi.controller.cartao;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.cartao.CartaoDTO;
-import br.com.prismaapi.model.dto.cartao.SalvarCartaoDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -10,7 +10,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,7 +41,7 @@ public interface CartaoDocs {
                     os vales carregam saldo próprio. O limite \
                     comprometido do crédito é calculado a cada leitura, somando as faturas ainda não \
                     pagas, inclusive as futuras formadas por parcelas já assumidas.""")
-    ResponseEntity<List<CartaoDTO>> listarCartoes();
+    ResponseEntity<List<CartaoResponseDTO>> listarCartoes();
 
     @PostMapping
     @Operation(
@@ -73,7 +72,7 @@ public interface CartaoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<CartaoDTO> salvarCartao(@RequestBody @Valid SalvarCartaoDTO salvarCartaoDTO);
+    ResponseEntity<CartaoResponseDTO> salvarCartao(@RequestBody CartaoRequestDTO cartaoRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -105,11 +104,11 @@ public interface CartaoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<CartaoDTO> atualizarCartao(
+    ResponseEntity<CartaoResponseDTO> atualizarCartao(
             @Parameter(description = "Id do cartão")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarCartaoDTO salvarCartaoDTO);
+            @RequestBody CartaoRequestDTO cartaoRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

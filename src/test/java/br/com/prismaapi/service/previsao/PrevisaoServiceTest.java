@@ -7,8 +7,8 @@ import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
@@ -58,7 +58,7 @@ class PrevisaoServiceTest extends AbstractTest {
 
         var saldoAntes = previsaoService.prever(3).saldoFinal();
 
-        lancamentoService.salvar(new SalvarLancamentoDTO(
+        lancamentoService.salvar(new LancamentoRequestDTO(
                 "Compra fora do comum",
                 valor,
                 TipoLancamento.DESPESA,
@@ -83,7 +83,7 @@ class PrevisaoServiceTest extends AbstractTest {
 
         var receitaAntes = previsaoService.prever(3).restanteMesAtual().receita();
 
-        recorrenteService.salvar(new SalvarRecorrenteDTO(
+        recorrenteService.salvar(new RecorrenteRequestDTO(
                 TipoRecorrente.RECEITA,
                 "Adiantamento",
                 valor,

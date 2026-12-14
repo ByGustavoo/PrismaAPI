@@ -1,6 +1,6 @@
 package br.com.prismaapi.controller.previsao;
 
-import br.com.prismaapi.model.dto.previsao.PrevisaoDTO;
+import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
 import br.com.prismaapi.service.previsao.PrevisaoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ public class PrevisaoController implements PrevisaoDocs {
     private final PrevisaoService previsaoService;
 
     @Override
-    public ResponseEntity<PrevisaoDTO> buscarPrevisao(Integer meses) {
+    public ResponseEntity<PrevisaoResponseDTO> buscarPrevisao(Integer meses) {
         return ResponseEntity.ok(previsaoService.prever(meses));
     }
 }

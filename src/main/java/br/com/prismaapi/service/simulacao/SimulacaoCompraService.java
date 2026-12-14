@@ -5,16 +5,15 @@ import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.VereditoCompra;
 import br.com.prismaapi.exceptions.CartaoInexistenteException;
 import br.com.prismaapi.exceptions.CartaoNaoAceitaParcelamentoException;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.previsao.MenorSaldoDTO;
-import br.com.prismaapi.model.dto.previsao.MesPrevisaoDTO;
-import br.com.prismaapi.model.dto.previsao.PrevisaoDTO;
-import br.com.prismaapi.model.dto.simulacao.FiltroSimulacaoCompraDTO;
-import br.com.prismaapi.model.dto.simulacao.LimiteSimulacaoDTO;
-import br.com.prismaapi.model.dto.simulacao.MesSimulacaoDTO;
-import br.com.prismaapi.model.dto.simulacao.OpcaoCompraDTO;
+import br.com.prismaapi.model.dto.previsao.MenorSaldoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.MesPrevisaoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
+import br.com.prismaapi.model.dto.simulacao.LimiteSimulacaoResponseDTO;
+import br.com.prismaapi.model.dto.simulacao.MesSimulacaoResponseDTO;
+import br.com.prismaapi.model.dto.simulacao.OpcaoCompraResponseDTO;
 import br.com.prismaapi.model.dto.simulacao.PagamentosSimulados;
-import br.com.prismaapi.model.dto.simulacao.SimulacaoCompraDTO;
+import br.com.prismaapi.model.dto.simulacao.SimulacaoRequestDTO;
+import br.com.prismaapi.model.dto.simulacao.SimulacaoResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.service.fatura.FaturaService;
@@ -52,9 +51,8 @@ public class SimulacaoCompraService {
 
     @Cacheable("previsao")
     @Transactional(readOnly = true)
-    public SimulacaoCompraDTO simular(FiltroSimulacaoCompraDTO filtro) {
+    public SimulacaoResponseDTO simular(SimulacaoRequestDTO filtro) {
         log.info("Simulando a compra... - Parcelas: {} - ID do Cartão: [{}]", filtro.parcelas(), filtro.idCartao());
-        validar(filtro);
 
         var hoje = LocalDate.now();
         var mesAtual = YearMonth.from(hoje);
@@ -73,7 +71,7 @@ public class SimulacaoCompraService {
         var aVista = opcaoAVista(valorAVista, pagamentosAVista, janela, projecao, saldoMinimo);
         var parcelado = cartao != null ? opcaoParcelada(cartao, valorParcelado(filtro), pagamentosParcelados, janela, projecao, saldoMinimo, hoje) : null;
 
-        return new SimulacaoCompraDTO(
+        return new SimulacaoResponseDTO(
                 previsao.saldoAtual(),
                 saldoMinimo,
                 menorSaldo(janela, null),
@@ -81,28 +79,6 @@ public class SimulacaoCompraService {
                 aVista,
                 parcelado,
                 meses(janela, pagamentosAVista, pagamentosParcelados));
-    }
-
-    private void validar(FiltroSimulacaoCompraDTO filtro) {
-        exigir(filtro.valorAVista() == null || filtro.valorAVista().signum() > 0, "Informe um valor à vista maior que zero!");
-        exigir(filtro.valorParcelado() == null || filtro.valorParcelado().signum() > 0, "Informe um total parcelado maior que zero!");
-        exigir(filtro.valorParcelado() == null || filtro.valorAVista() != null, "Informe também o valor à vista!");
-        exigir(filtro.saldoMinimo() == null || filtro.saldoMinimo().signum() >= 0, "O valor que você quer manter não pode ser negativo!");
-        exigir((filtro.idCartao() == null) == (filtro.parcelas() == null), "Informe o cartão e o número de parcelas juntos!");
-        exigir(filtro.parcelas() == null || (filtro.parcelas() >= 1 && filtro.parcelas() <= 24), "Informe entre 1 e 24 parcelas!");
-        exigir(dentroDoLimiteDeDigitos(filtro), "Informe valores de até 12 dígitos e duas casas decimais!");
-    }
-
-    private boolean dentroDoLimiteDeDigitos(FiltroSimulacaoCompraDTO filtro) {
-        return Stream.of(ValorUtil.zeroSeNulo(filtro.valorAVista()), ValorUtil.zeroSeNulo(filtro.valorParcelado()), ValorUtil.zeroSeNulo(filtro.saldoMinimo()))
-                .allMatch(valor -> valor.stripTrailingZeros().scale() <= 2 && valor.precision() - valor.scale() <= 12);
-    }
-
-    private void exigir(boolean condicao, String mensagem) {
-        if (!condicao) {
-            log.warn(mensagem);
-            throw new RequisicaoInvalidaException(mensagem);
-        }
     }
 
     private Cartao buscarCartao(UUID id) {
@@ -120,11 +96,11 @@ public class SimulacaoCompraService {
         return cartao;
     }
 
-    private BigDecimal valorParcelado(FiltroSimulacaoCompraDTO filtro) {
+    private BigDecimal valorParcelado(SimulacaoRequestDTO filtro) {
         return ValorUtil.dinheiro(filtro.valorParcelado() != null ? filtro.valorParcelado() : filtro.valorAVista());
     }
 
-    private PagamentosSimulados pagamentosNoCartao(Cartao cartao, FiltroSimulacaoCompraDTO filtro, LocalDate hoje) {
+    private PagamentosSimulados pagamentosNoCartao(Cartao cartao, SimulacaoRequestDTO filtro, LocalDate hoje) {
         return new PagamentosSimulados(faturaService.parcelasDaCompra(cartao, valorParcelado(filtro), filtro.parcelas(), hoje));
     }
 
@@ -134,15 +110,15 @@ public class SimulacaoCompraService {
         return Math.max(MESES_EXIBIDOS, (int) mesAtual.until(parcelados.ultimoMes(), ChronoUnit.MONTHS));
     }
 
-    private List<MesPrevisaoDTO> projecao(PrevisaoDTO previsao) {
+    private List<MesPrevisaoResponseDTO> projecao(PrevisaoResponseDTO previsao) {
         return Stream.concat(Stream.of(previsao.restanteMesAtual()), previsao.meses().stream()).toList();
     }
 
-    private OpcaoCompraDTO opcaoAVista(BigDecimal valor, PagamentosSimulados pagamentos, List<MesPrevisaoDTO> janela, List<MesPrevisaoDTO> projecao, BigDecimal saldoMinimo) {
+    private OpcaoCompraResponseDTO opcaoAVista(BigDecimal valor, PagamentosSimulados pagamentos, List<MesPrevisaoResponseDTO> janela, List<MesPrevisaoResponseDTO> projecao, BigDecimal saldoMinimo) {
         var menorSaldo = menorSaldo(janela, pagamentos);
         var veredito = veredito(menorSaldo, saldoMinimo, true);
 
-        return new OpcaoCompraDTO(
+        return new OpcaoCompraResponseDTO(
                 FormaCompra.A_VISTA,
                 veredito,
                 ValorUtil.dinheiro(valor),
@@ -156,13 +132,13 @@ public class SimulacaoCompraService {
                 null);
     }
 
-    private OpcaoCompraDTO opcaoParcelada(Cartao cartao, BigDecimal valor, PagamentosSimulados pagamentos, List<MesPrevisaoDTO> janela, List<MesPrevisaoDTO> projecao, BigDecimal saldoMinimo, LocalDate hoje) {
+    private OpcaoCompraResponseDTO opcaoParcelada(Cartao cartao, BigDecimal valor, PagamentosSimulados pagamentos, List<MesPrevisaoResponseDTO> janela, List<MesPrevisaoResponseDTO> projecao, BigDecimal saldoMinimo, LocalDate hoje) {
         var limite = limite(cartao, valor, hoje);
         var menorSaldo = menorSaldo(janela, pagamentos);
         var veredito = veredito(menorSaldo, saldoMinimo, limite.cabe());
         var disponivel = limite.limiteCredito().subtract(limite.comprometidoAntes()).max(BigDecimal.ZERO);
 
-        return new OpcaoCompraDTO(
+        return new OpcaoCompraResponseDTO(
                 FormaCompra.PARCELADO,
                 veredito,
                 ValorUtil.dinheiro(valor),
@@ -176,32 +152,32 @@ public class SimulacaoCompraService {
                 limite);
     }
 
-    private LimiteSimulacaoDTO limite(Cartao cartao, BigDecimal valor, LocalDate hoje) {
+    private LimiteSimulacaoResponseDTO limite(Cartao cartao, BigDecimal valor, LocalDate hoje) {
         var limiteCredito = ValorUtil.dinheiro(cartao.getLimiteCredito());
         var antes = ValorUtil.dinheiro(faturaService.limitesComprometidos(List.of(cartao), hoje).get(cartao.getId()));
         var depois = antes.add(ValorUtil.dinheiro(valor));
 
-        return new LimiteSimulacaoDTO(limiteCredito, antes, depois, depois.compareTo(limiteCredito) <= 0);
+        return new LimiteSimulacaoResponseDTO(limiteCredito, antes, depois, depois.compareTo(limiteCredito) <= 0);
     }
 
-    private MenorSaldoDTO menorSaldo(List<MesPrevisaoDTO> meses, PagamentosSimulados pagamentos) {
+    private MenorSaldoResponseDTO menorSaldo(List<MesPrevisaoResponseDTO> meses, PagamentosSimulados pagamentos) {
         return meses.stream()
-                .map(mes -> new MenorSaldoDTO(mes.mes(), saldoCom(mes, pagamentos)))
-                .min(Comparator.comparing(MenorSaldoDTO::saldo))
+                .map(mes -> new MenorSaldoResponseDTO(mes.mes(), saldoCom(mes, pagamentos)))
+                .min(Comparator.comparing(MenorSaldoResponseDTO::saldo))
                 .orElseThrow();
     }
 
-    private BigDecimal saldoCom(MesPrevisaoDTO mes, PagamentosSimulados pagamentos) {
+    private BigDecimal saldoCom(MesPrevisaoResponseDTO mes, PagamentosSimulados pagamentos) {
         return pagamentos == null ? mes.saldoFinal() : ValorUtil.dinheiro(mes.saldoFinal().subtract(pagamentos.pagoAte(mes.mes())));
     }
 
-    private VereditoCompra veredito(MenorSaldoDTO menorSaldo, BigDecimal saldoMinimo, boolean cabeNoLimite) {
+    private VereditoCompra veredito(MenorSaldoResponseDTO menorSaldo, BigDecimal saldoMinimo, boolean cabeNoLimite) {
         if (!cabeNoLimite || menorSaldo.saldo().signum() < 0) return VereditoCompra.NAO_CABE;
 
         return menorSaldo.saldo().compareTo(saldoMinimo) < 0 ? VereditoCompra.APERTADO : VereditoCompra.CABE;
     }
 
-    private BigDecimal valorMaximo(List<MesPrevisaoDTO> meses, PagamentosSimulados pagamentos, BigDecimal saldoMinimo) {
+    private BigDecimal valorMaximo(List<MesPrevisaoResponseDTO> meses, PagamentosSimulados pagamentos, BigDecimal saldoMinimo) {
         var semFolga = meses.stream().anyMatch(mes -> mes.saldoFinal().compareTo(saldoMinimo) < 0);
 
         if (semFolga) return ValorUtil.dinheiro(BigDecimal.ZERO);
@@ -215,7 +191,7 @@ public class SimulacaoCompraService {
                 .orElseThrow();
     }
 
-    private YearMonth cabeAPartirDe(VereditoCompra veredito, List<MesPrevisaoDTO> projecao, int mesesDaJanela, PagamentosSimulados pagamentos, BigDecimal saldoMinimo) {
+    private YearMonth cabeAPartirDe(VereditoCompra veredito, List<MesPrevisaoResponseDTO> projecao, int mesesDaJanela, PagamentosSimulados pagamentos, BigDecimal saldoMinimo) {
         if (veredito == VereditoCompra.CABE) return null;
 
         return IntStream.rangeClosed(1, MESES_DE_ESPERA)
@@ -225,13 +201,13 @@ public class SimulacaoCompraService {
                 .orElse(null);
     }
 
-    private boolean cabeEsperando(List<MesPrevisaoDTO> meses, PagamentosSimulados pagamentos, BigDecimal saldoMinimo, int espera) {
+    private boolean cabeEsperando(List<MesPrevisaoResponseDTO> meses, PagamentosSimulados pagamentos, BigDecimal saldoMinimo, int espera) {
         return meses.stream()
                 .map(mes -> mes.saldoFinal().subtract(pagamentos.pagoAte(mes.mes().minusMonths(espera))))
                 .allMatch(saldo -> saldo.compareTo(saldoMinimo) >= 0);
     }
 
-    private FormaCompra recomendacao(OpcaoCompraDTO aVista, OpcaoCompraDTO parcelado) {
+    private FormaCompra recomendacao(OpcaoCompraResponseDTO aVista, OpcaoCompraResponseDTO parcelado) {
         if (parcelado == null || aVista.veredito() == VereditoCompra.NAO_CABE && parcelado.veredito() == VereditoCompra.NAO_CABE) return null;
 
         var comparacao = aVista.veredito() != parcelado.veredito()
@@ -243,15 +219,15 @@ public class SimulacaoCompraService {
         return comparacao < 0 ? FormaCompra.A_VISTA : FormaCompra.PARCELADO;
     }
 
-    private int compararComMesmoVeredito(OpcaoCompraDTO aVista, OpcaoCompraDTO parcelado) {
+    private int compararComMesmoVeredito(OpcaoCompraResponseDTO aVista, OpcaoCompraResponseDTO parcelado) {
         return aVista.veredito() == VereditoCompra.CABE
                 ? aVista.valorTotal().compareTo(parcelado.valorTotal())
                 : parcelado.menorSaldo().saldo().compareTo(aVista.menorSaldo().saldo());
     }
 
-    private List<MesSimulacaoDTO> meses(List<MesPrevisaoDTO> janela, PagamentosSimulados aVista, PagamentosSimulados parcelados) {
+    private List<MesSimulacaoResponseDTO> meses(List<MesPrevisaoResponseDTO> janela, PagamentosSimulados aVista, PagamentosSimulados parcelados) {
         return janela.stream()
-                .map(mes -> new MesSimulacaoDTO(
+                .map(mes -> new MesSimulacaoResponseDTO(
                         mes.mes(),
                         mes.rotulo(),
                         mes.saldoFinal(),

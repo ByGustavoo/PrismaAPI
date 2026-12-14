@@ -1,7 +1,7 @@
 package br.com.prismaapi.controller.categoria;
 
 import br.com.prismaapi.enums.TipoCategoria;
-import br.com.prismaapi.model.dto.categoria.CategoriaDTO;
+import br.com.prismaapi.model.dto.categoria.CategoriaResponseDTO;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +18,7 @@ public class CategoriaController implements CategoriaDocs {
     private final CategoriaService categoriaService;
 
     @Override
-    public ResponseEntity<List<CategoriaDTO>> listarCategorias(TipoCategoria tipo) {
+    public ResponseEntity<List<CategoriaResponseDTO>> listarCategorias(TipoCategoria tipo) {
         return ResponseEntity.ok(categoriaService.listar(tipo));
     }
 }

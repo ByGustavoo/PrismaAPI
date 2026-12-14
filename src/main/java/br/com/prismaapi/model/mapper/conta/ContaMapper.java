@@ -1,8 +1,8 @@
 package br.com.prismaapi.model.mapper.conta;
 
-import br.com.prismaapi.model.dto.conta.ContaDTO;
-import br.com.prismaapi.model.dto.conta.OrigemDTO;
-import br.com.prismaapi.model.dto.conta.SalvarContaDTO;
+import br.com.prismaapi.model.dto.conta.ContaRequestDTO;
+import br.com.prismaapi.model.dto.conta.ContaResponseDTO;
+import br.com.prismaapi.model.dto.conta.OrigemResponseDTO;
 import br.com.prismaapi.model.entity.conta.Conta;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -11,20 +11,20 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface ContaMapper {
 
-    ContaDTO toDTO(Conta conta);
+    ContaResponseDTO toDTO(Conta conta);
 
     @Mapping(target = "grupo", constant = "CONTA")
     @Mapping(target = "tipoCartao", ignore = true)
-    OrigemDTO toOrigemDTO(Conta conta);
+    OrigemResponseDTO toOrigemDTO(Conta conta);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
-    Conta toEntity(SalvarContaDTO salvarContaDTO);
+    Conta toEntity(ContaRequestDTO contaRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
-    void updateEntity(SalvarContaDTO salvarContaDTO, @MappingTarget Conta conta);
+    void updateEntity(ContaRequestDTO contaRequestDTO, @MappingTarget Conta conta);
 
 }

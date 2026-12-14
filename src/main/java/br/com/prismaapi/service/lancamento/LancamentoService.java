@@ -4,17 +4,16 @@ import br.com.prismaapi.config.cache.LimparCachesDeLancamento;
 import br.com.prismaapi.enums.DirecaoOrdenacao;
 import br.com.prismaapi.enums.FormaLancamento;
 import br.com.prismaapi.enums.Frequencia;
-import br.com.prismaapi.enums.OrdenacaoLancamento;
 import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.TipoCategoria;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.exceptions.*;
-import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoResponseDTO;
 import br.com.prismaapi.model.dto.lancamento.OrigemLancamento;
-import br.com.prismaapi.model.dto.lancamento.PaginaLancamentosDTO;
-import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.PaginaLancamentosResponseDTO;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.conta.Conta;
@@ -26,7 +25,6 @@ import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoSpecification;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.service.recorrente.RecorrenteService;
-import br.com.prismaapi.util.PeriodoUtil;
 import br.com.prismaapi.util.SaldoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -55,14 +52,13 @@ public class LancamentoService {
 
     @Cacheable("lancamentos")
     @Transactional(readOnly = true)
-    public PaginaLancamentosDTO listar(FiltroLancamentoDTO filtro) {
+    public PaginaLancamentosResponseDTO listar(FiltroLancamentoRequestDTO filtro) {
         log.info("Listando os lançamentos... - Filtro: {}", filtro);
-        validar(filtro);
 
         var especificacao = LancamentoSpecification.filtrar(filtro);
         var pagina = lancamentoRepository.findAll(especificacao, PageRequest.of(filtro.pagina(), filtro.tamanho(), ordenar(filtro)));
 
-        return new PaginaLancamentosDTO(
+        return new PaginaLancamentosResponseDTO(
                 pagina.getContent().stream().map(lancamentoMapper::toDTO).toList(),
                 pagina.getNumber(),
                 pagina.getSize(),
@@ -72,31 +68,31 @@ public class LancamentoService {
     }
 
     @Transactional(readOnly = true)
-    public LancamentoDTO buscarPorId(UUID id) {
+    public LancamentoResponseDTO buscarPorId(UUID id) {
         log.info("Buscando o lançamento... - ID: [{}]", id);
         return lancamentoMapper.toDTO(buscar(id));
     }
 
     @Transactional
     @LimparCachesDeLancamento
-    public LancamentoDTO salvar(SalvarLancamentoDTO salvarLancamentoDTO) {
-        log.info("Salvando o lançamento... - Descrição: {} - Tipo: {}", salvarLancamentoDTO.descricao(), salvarLancamentoDTO.tipo());
+    public LancamentoResponseDTO salvar(LancamentoRequestDTO lancamentoRequestDTO) {
+        log.info("Salvando o lançamento... - Descrição: {} - Tipo: {}", lancamentoRequestDTO.descricao(), lancamentoRequestDTO.tipo());
         contaRepository.travarSaldos();
 
-        validarData(salvarLancamentoDTO);
+        validarData(lancamentoRequestDTO);
 
-        var lancamento = lancamentoMapper.toEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO));
+        var lancamento = lancamentoMapper.toEntity(lancamentoRequestDTO, vinculos(lancamentoRequestDTO));
         movimentarSaldos(lancamento, BigDecimal.ONE);
 
         lancamentoRepository.save(lancamento);
-        repetir(lancamento, salvarLancamentoDTO.repeticao());
+        repetir(lancamento, lancamentoRequestDTO.repeticao());
 
         return lancamentoMapper.toDTO(lancamento);
     }
 
     @Transactional
     @LimparCachesDeLancamento
-    public LancamentoDTO atualizar(UUID id, SalvarLancamentoDTO salvarLancamentoDTO) {
+    public LancamentoResponseDTO atualizar(UUID id, LancamentoRequestDTO lancamentoRequestDTO) {
         log.info("Atualizando o lançamento... - ID: [{}]", id);
         contaRepository.travarSaldos();
 
@@ -104,12 +100,12 @@ public class LancamentoService {
 
         recusarLancamentoGerado(lancamento);
         movimentarSaldos(lancamento, BigDecimal.ONE.negate());
-        validarData(salvarLancamentoDTO);
+        validarData(lancamentoRequestDTO);
 
-        lancamentoMapper.updateEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO), lancamento);
+        lancamentoMapper.updateEntity(lancamentoRequestDTO, vinculos(lancamentoRequestDTO), lancamento);
         limparPagamentoDeFaturaForaDoCartao(lancamento);
         movimentarSaldos(lancamento, BigDecimal.ONE);
-        repetir(lancamento, salvarLancamentoDTO.repeticao());
+        repetir(lancamento, lancamentoRequestDTO.repeticao());
 
         return lancamentoMapper.toDTO(lancamento);
     }
@@ -146,13 +142,13 @@ public class LancamentoService {
                 });
     }
 
-    private VinculosLancamento vinculos(SalvarLancamentoDTO salvarLancamentoDTO) {
-        var origem = buscarOrigem(salvarLancamentoDTO.idOrigem(), salvarLancamentoDTO.tipo());
-        var transferencia = salvarLancamentoDTO.tipo() == TipoLancamento.TRANSFERENCIA;
-        var contaDestino = transferencia ? buscarContaDestino(salvarLancamentoDTO.idContaDestino(), origem.conta()) : null;
-        var categoria = transferencia ? null : categoriaService.buscarDoTipo(salvarLancamentoDTO.idCategoria(), TipoCategoria.valueOf(salvarLancamentoDTO.tipo().name()));
+    private VinculosLancamento vinculos(LancamentoRequestDTO lancamentoRequestDTO) {
+        var origem = buscarOrigem(lancamentoRequestDTO.idOrigem(), lancamentoRequestDTO.tipo());
+        var transferencia = lancamentoRequestDTO.tipo() == TipoLancamento.TRANSFERENCIA;
+        var contaDestino = transferencia ? buscarContaDestino(lancamentoRequestDTO.idContaDestino(), origem.conta()) : null;
+        var categoria = transferencia ? null : categoriaService.buscarDoTipo(lancamentoRequestDTO.idCategoria(), TipoCategoria.valueOf(lancamentoRequestDTO.tipo().name()));
 
-        validarForma(origem.cartao() != null, salvarLancamentoDTO.forma());
+        validarForma(origem.cartao() != null, lancamentoRequestDTO.forma());
 
         return VinculosLancamento.de(origem, categoria, contaDestino);
     }
@@ -174,8 +170,7 @@ public class LancamentoService {
     }
 
     private Conta buscarContaDestino(UUID idContaDestino, Conta origem) {
-        var contaDestino = Optional.ofNullable(idContaDestino)
-                .flatMap(contaRepository::findById)
+        var contaDestino = contaRepository.findById(idContaDestino)
                 .orElseThrow(() -> {
                     log.error("A conta de destino informada não existe!");
                     return new ContaDestinoInexistenteException("A conta de destino informada não existe!");
@@ -268,39 +263,18 @@ public class LancamentoService {
         }
     }
 
-    private void validarData(SalvarLancamentoDTO salvarLancamentoDTO) {
-        PeriodoUtil.validarAno(salvarLancamentoDTO.data().getYear());
-
-        if (salvarLancamentoDTO.situacao() == SituacaoLancamento.PAGO && salvarLancamentoDTO.data().isAfter(LocalDate.now())) {
+    private void validarData(LancamentoRequestDTO lancamentoRequestDTO) {
+        if (lancamentoRequestDTO.situacao() == SituacaoLancamento.PAGO && lancamentoRequestDTO.data().isAfter(LocalDate.now())) {
             log.error("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
             throw new LancamentoFuturoConcluidoException("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
         }
     }
 
-    private void validar(FiltroLancamentoDTO filtro) {
-        PeriodoUtil.validar(filtro.dataInicial(), filtro.dataFinal());
-
-        if (filtro.pagina() < 0) {
-            log.warn("A página informada é inválida! - Página: {}", filtro.pagina());
-            throw new RequisicaoInvalidaException("A página precisa ser zero ou maior!");
-        }
-
-        if (filtro.tamanho() < 1 || filtro.tamanho() > 100) {
-            log.warn("O tamanho de página informado é inválido! - Tamanho: {}", filtro.tamanho());
-            throw new RequisicaoInvalidaException("O tamanho da página precisa ficar entre 1 e 100!");
-        }
-
-        if ((long) filtro.pagina() * filtro.tamanho() > Integer.MAX_VALUE) {
-            log.warn("A página informada vai além do limite! - Página: {}", filtro.pagina());
-            throw new RequisicaoInvalidaException("A página informada vai além do limite!");
-        }
-    }
-
-    private Sort ordenar(FiltroLancamentoDTO filtro) {
+    private Sort ordenar(FiltroLancamentoRequestDTO filtro) {
         var direcao = filtro.direcao() == DirecaoOrdenacao.ASC ? Sort.Direction.ASC : Sort.Direction.DESC;
         var maisRecentes = Sort.by(Sort.Order.desc("data"), Sort.Order.desc("dataCriacao"));
 
-        var principal = switch (filtro.ordenacao() == null ? OrdenacaoLancamento.DATA : filtro.ordenacao()) {
+        var principal = switch (filtro.ordenacao()) {
             case DATA -> Sort.by(new Sort.Order(direcao, "data"), new Sort.Order(direcao, "dataCriacao"));
             case DESCRICAO -> Sort.by(new Sort.Order(direcao, "descricao").ignoreCase()).and(maisRecentes);
             case VALOR -> Sort.by(new Sort.Order(direcao, "valor")).and(maisRecentes);

@@ -1,8 +1,8 @@
 package br.com.prismaapi.controller.conta;
 
-import br.com.prismaapi.model.dto.conta.ContaDTO;
-import br.com.prismaapi.model.dto.conta.OrigemDTO;
-import br.com.prismaapi.model.dto.conta.SalvarContaDTO;
+import br.com.prismaapi.model.dto.conta.ContaRequestDTO;
+import br.com.prismaapi.model.dto.conta.ContaResponseDTO;
+import br.com.prismaapi.model.dto.conta.OrigemResponseDTO;
 import br.com.prismaapi.service.conta.ContaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,23 +21,23 @@ public class ContaController implements ContaDocs {
     private final ContaService contaService;
 
     @Override
-    public ResponseEntity<List<ContaDTO>> listarContas() {
+    public ResponseEntity<List<ContaResponseDTO>> listarContas() {
         return ResponseEntity.ok(contaService.listar());
     }
 
     @Override
-    public ResponseEntity<List<OrigemDTO>> listarOrigens() {
+    public ResponseEntity<List<OrigemResponseDTO>> listarOrigens() {
         return ResponseEntity.ok(contaService.listarOrigens());
     }
 
     @Override
-    public ResponseEntity<ContaDTO> salvarConta(SalvarContaDTO salvarContaDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(contaService.salvar(salvarContaDTO));
+    public ResponseEntity<ContaResponseDTO> salvarConta(ContaRequestDTO contaRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(contaService.salvar(contaRequestDTO));
     }
 
     @Override
-    public ResponseEntity<ContaDTO> atualizarConta(UUID id, SalvarContaDTO salvarContaDTO) {
-        return ResponseEntity.ok(contaService.atualizar(id, salvarContaDTO));
+    public ResponseEntity<ContaResponseDTO> atualizarConta(UUID id, ContaRequestDTO contaRequestDTO) {
+        return ResponseEntity.ok(contaService.atualizar(id, contaRequestDTO));
     }
 
     @Override

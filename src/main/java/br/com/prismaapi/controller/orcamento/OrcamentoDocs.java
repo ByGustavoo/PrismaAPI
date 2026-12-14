@@ -1,9 +1,9 @@
 package br.com.prismaapi.controller.orcamento;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.orcamento.OrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.SalvarOrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoRequestDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -48,7 +47,7 @@ public interface OrcamentoDocs {
                     SEGURO abaixo de 80% do limite, ALERTA a partir de 80% e ESTOURADO a partir de 100%. \
                     A projeção só é calculada a partir do décimo dia do mês e vem zerada antes disso. Os \
                     itens vêm do maior consumo para o menor.""")
-    ResponseEntity<VisaoGeralOrcamentoDTO> buscarVisaoGeral(
+    ResponseEntity<VisaoGeralOrcamentoResponseDTO> buscarVisaoGeral(
             @Parameter(description = "Mês consultado; sem ele, o mês corrente", example = "2026-09")
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes);
 
@@ -82,7 +81,7 @@ public interface OrcamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<OrcamentoDTO> salvarOrcamento(@RequestBody @Valid SalvarOrcamentoDTO salvarOrcamentoDTO);
+    ResponseEntity<OrcamentoResponseDTO> salvarOrcamento(@RequestBody OrcamentoRequestDTO orcamentoRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -118,11 +117,11 @@ public interface OrcamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<OrcamentoDTO> atualizarOrcamento(
+    ResponseEntity<OrcamentoResponseDTO> atualizarOrcamento(
             @Parameter(description = "Id do orçamento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarOrcamentoDTO salvarOrcamentoDTO);
+            @RequestBody OrcamentoRequestDTO orcamentoRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

@@ -1,7 +1,7 @@
 package br.com.prismaapi.controller.previsao;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.previsao.PrevisaoDTO;
+import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -45,7 +45,7 @@ public interface PrevisaoDocs {
                     esperado em cada cartão; variavel traz só o das contas. A recorrente no cartão segue a \
                     mesma regra, e as demais entram no mês exato em que vencem. As parcelas entram no mês \
                     em que a fatura delas vence.""")
-    ResponseEntity<PrevisaoDTO> buscarPrevisao(
+    ResponseEntity<PrevisaoResponseDTO> buscarPrevisao(
             @Parameter(description = "Quantidade de meses projetados, de 1 a 36; sem ele, 6", example = "6")
             @RequestParam(required = false) Integer meses);
 }

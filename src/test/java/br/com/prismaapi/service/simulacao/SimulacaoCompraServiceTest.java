@@ -3,7 +3,7 @@ package br.com.prismaapi.service.simulacao;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.FormaCompra;
 import br.com.prismaapi.enums.VereditoCompra;
-import br.com.prismaapi.model.dto.simulacao.FiltroSimulacaoCompraDTO;
+import br.com.prismaapi.model.dto.simulacao.SimulacaoRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class SimulacaoCompraServiceTest extends AbstractTest {
     void simularTest() {
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Platinum")).getId();
 
-        var filtro = new FiltroSimulacaoCompraDTO(
+        var filtro = new SimulacaoRequestDTO(
                 new BigDecimal("3600.00"),
                 new BigDecimal("4000.00"),
                 (short) 10,
@@ -63,7 +63,7 @@ class SimulacaoCompraServiceTest extends AbstractTest {
         Assertions.assertEquals(semPreco.menorSaldoSemCompra(), semPreco.aVista().menorSaldo());
     }
 
-    private FiltroSimulacaoCompraDTO aVista(BigDecimal valor, BigDecimal saldoMinimo) {
-        return new FiltroSimulacaoCompraDTO(valor, null, null, null, saldoMinimo);
+    private SimulacaoRequestDTO aVista(BigDecimal valor, BigDecimal saldoMinimo) {
+        return new SimulacaoRequestDTO(valor, null, null, null, saldoMinimo);
     }
 }

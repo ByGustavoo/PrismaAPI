@@ -1,8 +1,8 @@
 package br.com.prismaapi.model.mapper.compraparcelada;
 
-import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaRequestDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaResponseDTO;
+import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
@@ -21,7 +21,7 @@ public interface CompraParceladaMapper {
 
     @Mapping(target = "idCartao", source = "cartao.id")
     @Mapping(target = "nomeCartao", source = "cartao.nome")
-    CompraParceladaDTO toDTO(CompraParcelada compraParcelada);
+    CompraParceladaResponseDTO toDTO(CompraParcelada compraParcelada);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "cartao", source = "cartao")
@@ -29,7 +29,7 @@ public interface CompraParceladaMapper {
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    CompraParcelada toEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO, Cartao cartao, Categoria categoria);
+    CompraParcelada toEntity(CompraParceladaRequestDTO compraParceladaRequestDTO, Cartao cartao, Categoria categoria);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "cartao", source = "cartao")
@@ -37,10 +37,10 @@ public interface CompraParceladaMapper {
     @Mapping(target = "dataCriacao", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    void updateEntity(SalvarCompraParceladaDTO salvarCompraParceladaDTO, Cartao cartao, Categoria categoria, @MappingTarget CompraParcelada compraParcelada);
+    void updateEntity(CompraParceladaRequestDTO compraParceladaRequestDTO, Cartao cartao, Categoria categoria, @MappingTarget CompraParcelada compraParcelada);
 
     @Mapping(target = "idCompra", source = "compraParcelada.id")
-    PagamentoParcelaDTO toPagamentoDTO(ParcelaPaga parcelaPaga);
+    PagamentoParcelaResponseDTO toPagamentoDTO(ParcelaPaga parcelaPaga);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "numero", source = "numero")

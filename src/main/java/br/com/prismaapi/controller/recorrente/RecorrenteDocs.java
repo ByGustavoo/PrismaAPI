@@ -1,9 +1,9 @@
 package br.com.prismaapi.controller.recorrente;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
-import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesDTO;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,7 +40,7 @@ public interface RecorrenteDocs {
                     4,3452, a média real de semanas num mês, a quinzenal por 2,1726, e as demais são \
                     divididas pelo número de meses entre uma ocorrência e outra. O custo anual é o \
                     mensal vezes doze. Os dois contam só as despesas ativas.""")
-    ResponseEntity<ResumoRecorrentesDTO> listarRecorrentes();
+    ResponseEntity<ResumoRecorrentesResponseDTO> listarRecorrentes();
 
     @PostMapping
     @Operation(
@@ -69,7 +68,7 @@ public interface RecorrenteDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<RecorrenteDTO> salvarRecorrente(@RequestBody @Valid SalvarRecorrenteDTO salvarRecorrenteDTO);
+    ResponseEntity<RecorrenteResponseDTO> salvarRecorrente(@RequestBody RecorrenteRequestDTO recorrenteRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -101,11 +100,11 @@ public interface RecorrenteDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<RecorrenteDTO> atualizarRecorrente(
+    ResponseEntity<RecorrenteResponseDTO> atualizarRecorrente(
             @Parameter(description = "Id da recorrente")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarRecorrenteDTO salvarRecorrenteDTO);
+            @RequestBody RecorrenteRequestDTO recorrenteRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

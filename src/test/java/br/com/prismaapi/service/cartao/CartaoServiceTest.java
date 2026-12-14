@@ -3,7 +3,7 @@ package br.com.prismaapi.service.cartao;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoCartao;
-import br.com.prismaapi.model.dto.cartao.SalvarCartaoDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ class CartaoServiceTest extends AbstractTest {
 
     @Test
     void salvarTest() {
-        var salvarCartaoDTO = new SalvarCartaoDTO(
+        var cartaoRequestDTO = new CartaoRequestDTO(
                 "Aurora Black",
                 "Banco Aurora",
                 TipoCartao.CREDITO,
@@ -42,7 +42,7 @@ class CartaoServiceTest extends AbstractTest {
                 null,
                 null);
 
-        var cartao = Assertions.assertDoesNotThrow(() -> cartaoService.salvar(salvarCartaoDTO));
+        var cartao = Assertions.assertDoesNotThrow(() -> cartaoService.salvar(cartaoRequestDTO));
         Assertions.assertNotNull(cartao);
     }
 
@@ -50,7 +50,7 @@ class CartaoServiceTest extends AbstractTest {
     void atualizarTest() {
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Cartão antigo")).getId();
 
-        var salvarCartaoDTO = new SalvarCartaoDTO(
+        var cartaoRequestDTO = new CartaoRequestDTO(
                 "Cartão antigo",
                 "Banco Horizonte",
                 TipoCartao.CREDITO,
@@ -63,7 +63,7 @@ class CartaoServiceTest extends AbstractTest {
                 null,
                 null);
 
-        var cartao = Assertions.assertDoesNotThrow(() -> cartaoService.atualizar(idCartao, salvarCartaoDTO));
+        var cartao = Assertions.assertDoesNotThrow(() -> cartaoService.atualizar(idCartao, cartaoRequestDTO));
         Assertions.assertNotNull(cartao);
     }
 

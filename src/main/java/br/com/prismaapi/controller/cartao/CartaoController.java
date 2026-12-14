@@ -1,7 +1,7 @@
 package br.com.prismaapi.controller.cartao;
 
-import br.com.prismaapi.model.dto.cartao.CartaoDTO;
-import br.com.prismaapi.model.dto.cartao.SalvarCartaoDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoResponseDTO;
 import br.com.prismaapi.service.cartao.CartaoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,18 +20,18 @@ public class CartaoController implements CartaoDocs {
     private final CartaoService cartaoService;
 
     @Override
-    public ResponseEntity<List<CartaoDTO>> listarCartoes() {
+    public ResponseEntity<List<CartaoResponseDTO>> listarCartoes() {
         return ResponseEntity.ok(cartaoService.listar());
     }
 
     @Override
-    public ResponseEntity<CartaoDTO> salvarCartao(SalvarCartaoDTO salvarCartaoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(cartaoService.salvar(salvarCartaoDTO));
+    public ResponseEntity<CartaoResponseDTO> salvarCartao(CartaoRequestDTO cartaoRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(cartaoService.salvar(cartaoRequestDTO));
     }
 
     @Override
-    public ResponseEntity<CartaoDTO> atualizarCartao(UUID id, SalvarCartaoDTO salvarCartaoDTO) {
-        return ResponseEntity.ok(cartaoService.atualizar(id, salvarCartaoDTO));
+    public ResponseEntity<CartaoResponseDTO> atualizarCartao(UUID id, CartaoRequestDTO cartaoRequestDTO) {
+        return ResponseEntity.ok(cartaoService.atualizar(id, cartaoRequestDTO));
     }
 
     @Override

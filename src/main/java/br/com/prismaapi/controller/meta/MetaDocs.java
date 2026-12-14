@@ -1,12 +1,12 @@
 package br.com.prismaapi.controller.meta;
 
-import br.com.prismaapi.enums.SituacaoMeta;
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.meta.AtualizarMetaDTO;
-import br.com.prismaapi.model.dto.meta.MetaDTO;
-import br.com.prismaapi.model.dto.meta.ResumoMetasDTO;
-import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
-import br.com.prismaapi.model.dto.metapreco.SalvarMetaPrecoDTO;
+import br.com.prismaapi.model.dto.meta.AtualizarMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.FiltroMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaResponseDTO;
+import br.com.prismaapi.model.dto.meta.ResumoMetasResponseDTO;
+import br.com.prismaapi.model.dto.metapreco.MetaPrecoRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -50,12 +50,7 @@ public interface MetaDocs {
                     das pontas da faixa e, fora delas, ABAIXO_DA_MEDIA ou ACIMA_DA_MEDIA. Os totais somam \
                     só as metas em acompanhamento. A busca casa com o nome e a observação, sem \
                     diferenciar maiúscula nem acento.""")
-    ResponseEntity<ResumoMetasDTO> listarMetas(
-            @Parameter(description = "Situação da meta", example = "ACOMPANHANDO")
-            @RequestParam(required = false) SituacaoMeta situacao,
-
-            @Parameter(description = "Texto buscado no nome e na observação", example = "notebook")
-            @RequestParam(required = false) String busca);
+    ResponseEntity<ResumoMetasResponseDTO> listarMetas(@ParameterObject FiltroMetaRequestDTO filtroMetaRequestDTO);
 
     @PostMapping
     @Operation(
@@ -80,7 +75,7 @@ public interface MetaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<MetaDTO> salvarMeta(@RequestBody @Valid SalvarMetaDTO salvarMetaDTO);
+    ResponseEntity<MetaResponseDTO> salvarMeta(@RequestBody MetaRequestDTO metaRequestDTO);
 
     @PostMapping("/{id}/precos")
     @Operation(
@@ -117,11 +112,11 @@ public interface MetaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<MetaDTO> salvarPreco(
+    ResponseEntity<MetaResponseDTO> salvarPreco(
             @Parameter(description = "Id da meta")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarMetaPrecoDTO salvarMetaPrecoDTO);
+            @RequestBody MetaPrecoRequestDTO metaPrecoRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -149,11 +144,11 @@ public interface MetaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<MetaDTO> atualizarMeta(
+    ResponseEntity<MetaResponseDTO> atualizarMeta(
             @Parameter(description = "Id da meta")
             @PathVariable UUID id,
 
-            @RequestBody @Valid AtualizarMetaDTO atualizarMetaDTO);
+            @RequestBody AtualizarMetaRequestDTO atualizarMetaRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

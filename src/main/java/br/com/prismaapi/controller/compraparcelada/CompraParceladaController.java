@@ -1,9 +1,9 @@
 package br.com.prismaapi.controller.compraparcelada;
 
-import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.PlanoCompraParceladaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaRequestDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaResponseDTO;
+import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaResponseDTO;
+import br.com.prismaapi.model.dto.compraparcelada.PlanoCompraParceladaResponseDTO;
 import br.com.prismaapi.service.compraparcelada.CompraParceladaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,23 +22,23 @@ public class CompraParceladaController implements CompraParceladaDocs {
     private final CompraParceladaService compraParceladaService;
 
     @Override
-    public ResponseEntity<List<PlanoCompraParceladaDTO>> listarComprasParceladas(UUID idCartao) {
+    public ResponseEntity<List<PlanoCompraParceladaResponseDTO>> listarComprasParceladas(UUID idCartao) {
         return ResponseEntity.ok(compraParceladaService.listar(idCartao));
     }
 
     @Override
-    public ResponseEntity<CompraParceladaDTO> salvarCompraParcelada(SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(compraParceladaService.salvar(salvarCompraParceladaDTO));
+    public ResponseEntity<CompraParceladaResponseDTO> salvarCompraParcelada(CompraParceladaRequestDTO compraParceladaRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(compraParceladaService.salvar(compraParceladaRequestDTO));
     }
 
     @Override
-    public ResponseEntity<PagamentoParcelaDTO> salvarPagamentoParcela(UUID id, Integer numero) {
+    public ResponseEntity<PagamentoParcelaResponseDTO> salvarPagamentoParcela(UUID id, Integer numero) {
         return ResponseEntity.status(HttpStatus.CREATED).body(compraParceladaService.salvarPagamento(id, numero));
     }
 
     @Override
-    public ResponseEntity<CompraParceladaDTO> atualizarCompraParcelada(UUID id, SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
-        return ResponseEntity.ok(compraParceladaService.atualizar(id, salvarCompraParceladaDTO));
+    public ResponseEntity<CompraParceladaResponseDTO> atualizarCompraParcelada(UUID id, CompraParceladaRequestDTO compraParceladaRequestDTO) {
+        return ResponseEntity.ok(compraParceladaService.atualizar(id, compraParceladaRequestDTO));
     }
 
     @Override

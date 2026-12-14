@@ -1,7 +1,7 @@
 package br.com.prismaapi.service.compraparcelada;
 
 import br.com.prismaapi.config.AbstractTest;
-import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
@@ -40,7 +40,7 @@ class CompraParceladaServiceTest extends AbstractTest {
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Platinum")).getId();
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Compras")).getId();
 
-        var salvarCompraParceladaDTO = new SalvarCompraParceladaDTO(
+        var compraParceladaRequestDTO = new CompraParceladaRequestDTO(
                 "Smartphone",
                 new BigDecimal("3200.00"),
                 (short) 10,
@@ -50,7 +50,7 @@ class CompraParceladaServiceTest extends AbstractTest {
                 idCategoria,
                 "Troca do aparelho antigo.");
 
-        var compra = Assertions.assertDoesNotThrow(() -> compraParceladaService.salvar(salvarCompraParceladaDTO));
+        var compra = Assertions.assertDoesNotThrow(() -> compraParceladaService.salvar(compraParceladaRequestDTO));
         Assertions.assertNotNull(compra);
     }
 
@@ -60,7 +60,7 @@ class CompraParceladaServiceTest extends AbstractTest {
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Horizonte Gold")).getId();
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Casa")).getId();
 
-        var salvarCompraParceladaDTO = new SalvarCompraParceladaDTO(
+        var compraParceladaRequestDTO = new CompraParceladaRequestDTO(
                 "Geladeira",
                 new BigDecimal("3800.00"),
                 (short) 12,
@@ -70,7 +70,7 @@ class CompraParceladaServiceTest extends AbstractTest {
                 idCategoria,
                 "Frete incluído.");
 
-        var compra = Assertions.assertDoesNotThrow(() -> compraParceladaService.atualizar(idCompra, salvarCompraParceladaDTO));
+        var compra = Assertions.assertDoesNotThrow(() -> compraParceladaService.atualizar(idCompra, compraParceladaRequestDTO));
         Assertions.assertNotNull(compra);
     }
 

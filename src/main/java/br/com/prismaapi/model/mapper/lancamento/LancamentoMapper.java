@@ -2,11 +2,11 @@ package br.com.prismaapi.model.mapper.lancamento;
 
 import br.com.prismaapi.enums.FormaLancamento;
 import br.com.prismaapi.enums.TipoLancamento;
-import br.com.prismaapi.model.dto.lancamento.InvestimentoLancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.ParcelaLancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.RecorrenteLancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.InvestimentoLancamentoResponseDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoResponseDTO;
+import br.com.prismaapi.model.dto.lancamento.ParcelaLancamentoResponseDTO;
+import br.com.prismaapi.model.dto.lancamento.RecorrenteLancamentoResponseDTO;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.categoria.Categoria;
@@ -36,7 +36,7 @@ public interface LancamentoMapper {
     @Mapping(target = "nomeOrigem", expression = "java(nomeOrigem(lancamento))")
     @Mapping(target = "investimento", expression = "java(investimento(lancamento))")
     @Mapping(target = "nomeContaDestino", expression = "java(nomeContaDestino(lancamento))")
-    LancamentoDTO toDTO(Lancamento lancamento);
+    LancamentoResponseDTO toDTO(Lancamento lancamento);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "recorrente", ignore = true)
@@ -51,7 +51,7 @@ public interface LancamentoMapper {
     @Mapping(target = "movimentacaoInvestimento", ignore = true)
     @Mapping(target = "contaDestino", source = "vinculos.contaDestino")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    Lancamento toEntity(SalvarLancamentoDTO salvarLancamentoDTO, VinculosLancamento vinculos);
+    Lancamento toEntity(LancamentoRequestDTO lancamentoRequestDTO, VinculosLancamento vinculos);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "recorrente", ignore = true)
@@ -66,7 +66,7 @@ public interface LancamentoMapper {
     @Mapping(target = "movimentacaoInvestimento", ignore = true)
     @Mapping(target = "contaDestino", source = "vinculos.contaDestino")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    void updateEntity(SalvarLancamentoDTO salvarLancamentoDTO, VinculosLancamento vinculos, @MappingTarget Lancamento lancamento);
+    void updateEntity(LancamentoRequestDTO lancamentoRequestDTO, VinculosLancamento vinculos, @MappingTarget Lancamento lancamento);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "conta", source = "conta")
@@ -122,29 +122,29 @@ public interface LancamentoMapper {
         return lancamento.getMovimentacaoInvestimento() != null && lancamento.getConta() != null ? lancamento.getMovimentacaoInvestimento().getInvestimento().getNome() : null;
     }
 
-    default InvestimentoLancamentoDTO investimento(Lancamento lancamento) {
+    default InvestimentoLancamentoResponseDTO investimento(Lancamento lancamento) {
         var movimentacao = lancamento.getMovimentacaoInvestimento();
 
         if (movimentacao == null) return null;
 
-        return new InvestimentoLancamentoDTO(movimentacao.getInvestimento().getId(), movimentacao.getTipo());
+        return new InvestimentoLancamentoResponseDTO(movimentacao.getInvestimento().getId(), movimentacao.getTipo());
     }
 
-    default RecorrenteLancamentoDTO recorrente(Lancamento lancamento) {
+    default RecorrenteLancamentoResponseDTO recorrente(Lancamento lancamento) {
         var recorrente = lancamento.getRecorrente();
 
         if (recorrente == null) return null;
 
-        return new RecorrenteLancamentoDTO(recorrente.getId(), recorrente.getFrequencia());
+        return new RecorrenteLancamentoResponseDTO(recorrente.getId(), recorrente.getFrequencia());
     }
 
-    default ParcelaLancamentoDTO parcela(Lancamento lancamento) {
+    default ParcelaLancamentoResponseDTO parcela(Lancamento lancamento) {
         var pagamento = lancamento.getParcelaPaga();
 
         if (pagamento == null) return null;
 
         var compra = pagamento.getCompraParcelada();
 
-        return new ParcelaLancamentoDTO(compra.getId(), pagamento.getNumero().intValue(), compra.getParcelas().intValue());
+        return new ParcelaLancamentoResponseDTO(compra.getId(), pagamento.getNumero().intValue(), compra.getParcelas().intValue());
     }
 }
