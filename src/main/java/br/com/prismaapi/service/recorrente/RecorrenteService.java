@@ -69,6 +69,8 @@ public class RecorrenteService {
     @LimparCachesDeLancamento
     public RecorrenteDTO salvar(SalvarRecorrenteDTO salvarRecorrenteDTO) {
         log.info("Salvando a recorrente... - Descrição: {} - Tipo: {}", salvarRecorrenteDTO.descricao(), salvarRecorrenteDTO.tipo());
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
         var diaVencimento = diaDoVencimento(null, salvarRecorrenteDTO.proximoVencimento());
         var recorrente = recorrenteMapper.toEntity(salvarRecorrenteDTO, vinculos(salvarRecorrenteDTO), diaVencimento);
@@ -84,6 +86,8 @@ public class RecorrenteService {
     @LimparCachesDeLancamento
     public RecorrenteDTO atualizar(UUID id, SalvarRecorrenteDTO salvarRecorrenteDTO) {
         log.info("Atualizando a recorrente... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
         var recorrente = buscar(id);
         var diaVencimento = diaDoVencimento(recorrente.getDiaVencimento(), salvarRecorrenteDTO.proximoVencimento());

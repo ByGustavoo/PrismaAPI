@@ -77,6 +77,8 @@ public class CartaoService {
     @LimparCachesDeCartao
     public CartaoDTO atualizar(UUID id, SalvarCartaoDTO salvarCartaoDTO) {
         log.info("Atualizando o cartão... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var cartao = buscar(id);
 
         validarCamposDoTipo(salvarCartaoDTO);
@@ -90,6 +92,8 @@ public class CartaoService {
     @LimparCachesDeCartao
     public void deletar(UUID id) {
         log.info("Deletando o cartão... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var cartao = buscar(id);
 
         validarHistorico(id);

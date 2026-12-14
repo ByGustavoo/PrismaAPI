@@ -19,6 +19,9 @@ public interface ContaRepository extends JpaRepository<Conta, UUID> {
 
     List<Conta> findBySituacao(Situacao situacao);
 
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtext('prisma.saldos')) AS TEXT)", nativeQuery = true)
+    String travarSaldos();
+
     @Query("""
             SELECT SUM(conta.saldo)
             FROM Conta conta

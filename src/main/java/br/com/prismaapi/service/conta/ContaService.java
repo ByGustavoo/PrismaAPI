@@ -87,6 +87,8 @@ public class ContaService {
     @LimparCachesDeConta
     public ContaDTO atualizar(UUID id, SalvarContaDTO salvarContaDTO) {
         log.info("Atualizando a conta... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var conta = buscar(id);
 
         validarDuplicidade(salvarContaDTO, id);
@@ -101,6 +103,8 @@ public class ContaService {
     @LimparCachesDeConta
     public void deletar(UUID id) {
         log.info("Deletando a conta... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var conta = buscar(id);
 
         validarHistorico(id);

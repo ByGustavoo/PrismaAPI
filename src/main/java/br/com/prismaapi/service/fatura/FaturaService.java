@@ -32,6 +32,7 @@ import br.com.prismaapi.model.mapper.lancamento.LancamentoMapper;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
+import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.parcelapaga.ParcelaPagaRepository;
 import br.com.prismaapi.util.PeriodoUtil;
@@ -67,6 +68,7 @@ import java.util.stream.Stream;
 public class FaturaService {
 
     private final FaturaMapper faturaMapper;
+    private final ContaRepository contaRepository;
     private final CartaoRepository cartaoRepository;
     private final LancamentoMapper lancamentoMapper;
     private final CategoriaRepository categoriaRepository;
@@ -110,6 +112,8 @@ public class FaturaService {
     @LimparCachesDeFatura
     public FaturaCartaoDTO salvarPagamento(String id) {
         log.info("Salvando o pagamento da fatura... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
         var fatura = identificar(id);
         var pagamentos = pagamentosPorCompra();
@@ -128,6 +132,8 @@ public class FaturaService {
     @LimparCachesDeFatura
     public void deletarPagamento(String id) {
         log.info("Deletando o pagamento da fatura... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var fatura = identificar(id);
 
         validarComPagamento(buscarFatura(fatura, LocalDate.now(), pagamentosPorCompra()), id);

@@ -81,7 +81,9 @@ public class LancamentoService {
     @LimparCachesDeLancamento
     public LancamentoDTO salvar(SalvarLancamentoDTO salvarLancamentoDTO) {
         log.info("Salvando o lançamento... - Descrição: {} - Tipo: {}", salvarLancamentoDTO.descricao(), salvarLancamentoDTO.tipo());
-        validarSituacao(salvarLancamentoDTO);
+        contaRepository.travarSaldos();
+
+        validarData(salvarLancamentoDTO);
 
         var lancamento = lancamentoMapper.toEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO));
         movimentarSaldos(lancamento, BigDecimal.ONE);
@@ -96,11 +98,13 @@ public class LancamentoService {
     @LimparCachesDeLancamento
     public LancamentoDTO atualizar(UUID id, SalvarLancamentoDTO salvarLancamentoDTO) {
         log.info("Atualizando o lançamento... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var lancamento = buscar(id);
 
         recusarLancamentoGerado(lancamento);
         movimentarSaldos(lancamento, BigDecimal.ONE.negate());
-        validarSituacao(salvarLancamentoDTO);
+        validarData(salvarLancamentoDTO);
 
         lancamentoMapper.updateEntity(salvarLancamentoDTO, vinculos(salvarLancamentoDTO), lancamento);
         limparPagamentoDeFaturaForaDoCartao(lancamento);
@@ -114,6 +118,8 @@ public class LancamentoService {
     @LimparCachesDeLancamento
     public void deletar(UUID id) {
         log.info("Deletando o lançamento... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var lancamento = buscar(id);
 
         recusarLancamentoGerado(lancamento);
@@ -262,7 +268,9 @@ public class LancamentoService {
         }
     }
 
-    private void validarSituacao(SalvarLancamentoDTO salvarLancamentoDTO) {
+    private void validarData(SalvarLancamentoDTO salvarLancamentoDTO) {
+        PeriodoUtil.validarAno(salvarLancamentoDTO.data().getYear());
+
         if (salvarLancamentoDTO.situacao() == SituacaoLancamento.PAGO && salvarLancamentoDTO.data().isAfter(LocalDate.now())) {
             log.error("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
             throw new LancamentoFuturoConcluidoException("Um lançamento com data futura não pode estar concluído: marque como agendado ou pendente!");
@@ -280,6 +288,11 @@ public class LancamentoService {
         if (filtro.tamanho() < 1 || filtro.tamanho() > 100) {
             log.warn("O tamanho de página informado é inválido! - Tamanho: {}", filtro.tamanho());
             throw new RequisicaoInvalidaException("O tamanho da página precisa ficar entre 1 e 100!");
+        }
+
+        if ((long) filtro.pagina() * filtro.tamanho() > Integer.MAX_VALUE) {
+            log.warn("A página informada vai além do limite! - Página: {}", filtro.pagina());
+            throw new RequisicaoInvalidaException("A página informada vai além do limite!");
         }
     }
 

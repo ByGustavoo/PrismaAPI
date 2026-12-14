@@ -23,9 +23,11 @@ import br.com.prismaapi.model.entity.parcelapaga.ParcelaPaga;
 import br.com.prismaapi.model.mapper.compraparcelada.CompraParceladaMapper;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
+import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.parcelapaga.ParcelaPagaRepository;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.service.fatura.FaturaService;
+import br.com.prismaapi.util.PeriodoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -48,6 +50,7 @@ import java.util.stream.Collectors;
 public class CompraParceladaService {
 
     private final FaturaService faturaService;
+    private final ContaRepository contaRepository;
     private final CartaoRepository cartaoRepository;
     private final CategoriaService categoriaService;
     private final CompraParceladaMapper compraParceladaMapper;
@@ -86,6 +89,8 @@ public class CompraParceladaService {
     @LimparCachesDeFatura
     public CompraParceladaDTO atualizar(UUID id, SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
         log.info("Atualizando a compra parcelada... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var compra = buscar(id);
 
         validarPrimeiroMes(salvarCompraParceladaDTO);
@@ -101,6 +106,8 @@ public class CompraParceladaService {
     @LimparCachesDeFatura
     public void deletar(UUID id) {
         log.info("Deletando a compra parcelada... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         compraParceladaRepository.delete(buscar(id));
     }
 
@@ -108,6 +115,8 @@ public class CompraParceladaService {
     @LimparCachesDeFatura
     public PagamentoParcelaDTO salvarPagamento(UUID id, Integer numero) {
         log.info("Salvando o pagamento da parcela... - ID: [{}] - Parcela: {}", id, numero);
+        contaRepository.travarSaldos();
+
         var compra = buscar(id);
         var hoje = LocalDate.now();
 
@@ -120,6 +129,8 @@ public class CompraParceladaService {
     @LimparCachesDeFatura
     public void deletarPagamento(UUID id, Integer numero) {
         log.info("Deletando o pagamento da parcela... - ID: [{}] - Parcela: {}", id, numero);
+        contaRepository.travarSaldos();
+
         var pagamento = parcelaPagaRepository.findByCompraParceladaIdAndNumero(id, numero.shortValue())
                 .orElseThrow(() -> {
                     log.warn("Pagamento de parcela não encontrado! - ID: [{}] - Parcela: {}", id, numero);
@@ -175,6 +186,8 @@ public class CompraParceladaService {
     }
 
     private void validarPrimeiroMes(SalvarCompraParceladaDTO salvarCompraParceladaDTO) {
+        PeriodoUtil.validarAno(salvarCompraParceladaDTO.primeiroMes().getYear());
+
         if (salvarCompraParceladaDTO.primeiroMes().isBefore(YearMonth.from(salvarCompraParceladaDTO.dataCompra()))) {
             log.error("A primeira parcela não pode cair antes do mês da compra!");
             throw new PrimeiroMesAnteriorACompraException("A primeira parcela não pode cair antes do mês da compra!");

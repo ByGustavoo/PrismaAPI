@@ -113,7 +113,15 @@
             "value": ""
         },
         {
+            "key": "idAcao",
+            "value": ""
+        },
+        {
             "key": "idMeta",
+            "value": ""
+        },
+        {
+            "key": "idAviso",
             "value": ""
         }
     ],
@@ -249,34 +257,6 @@
                     }
                 },
                 {
-                    "name": "Listar reservas",
-                    "event": [
-                        {
-                            "listen": "test",
-                            "script": {
-                                "type": "text/javascript",
-                                "exec": [
-                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
-                                ]
-                            }
-                        }
-                    ],
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/contas/reservas",
-                            "host": [
-                                "{{baseUrl}}"
-                            ],
-                            "path": [
-                                "contas",
-                                "reservas"
-                            ]
-                        }
-                    }
-                },
-                {
                     "name": "Salvar conta",
                     "event": [
                         {
@@ -357,35 +337,6 @@
                                     "language": "json"
                                 }
                             }
-                        }
-                    }
-                },
-                {
-                    "name": "Buscar evolução",
-                    "event": [
-                        {
-                            "listen": "test",
-                            "script": {
-                                "type": "text/javascript",
-                                "exec": [
-                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
-                                ]
-                            }
-                        }
-                    ],
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/contas/{{idConta}}/evolucao",
-                            "host": [
-                                "{{baseUrl}}"
-                            ],
-                            "path": [
-                                "contas",
-                                "{{idConta}}",
-                                "evolucao"
-                            ]
                         }
                     }
                 },
@@ -496,7 +447,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"nome\": \"Nubank Roxinho\",\n    \"instituicao\": \"Nubank\",\n    \"tipo\": \"CREDITO\",\n    \"situacao\": \"ATIVO\",\n    \"bandeira\": \"Mastercard\",\n    \"ultimosDigitos\": \"4821\",\n    \"limiteCredito\": 8000,\n    \"diaFechamento\": 3,\n    \"diaVencimento\": 10\n}",
+                            "raw": "{\n    \"nome\": \"Nubank Roxinho\",\n    \"instituicao\": \"Nubank\",\n    \"tipo\": \"CREDITO\",\n    \"situacao\": \"ATIVO\",\n    \"bandeira\": \"Mastercard\",\n    \"ultimosDigitos\": \"4821\",\n    \"limiteCredito\": 8000,\n    \"diaFechamento\": 3,\n    \"diaVencimento\": 10,\n    \"idConta\": \"{{idConta}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -538,7 +489,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"nome\": \"Nubank Ultravioleta\",\n    \"instituicao\": \"Nubank\",\n    \"tipo\": \"CREDITO\",\n    \"situacao\": \"ATIVO\",\n    \"bandeira\": \"Mastercard\",\n    \"ultimosDigitos\": \"4821\",\n    \"limiteCredito\": 12000,\n    \"diaFechamento\": 3,\n    \"diaVencimento\": 10\n}",
+                            "raw": "{\n    \"nome\": \"Nubank Ultravioleta\",\n    \"instituicao\": \"Nubank\",\n    \"tipo\": \"CREDITO\",\n    \"situacao\": \"ATIVO\",\n    \"bandeira\": \"Mastercard\",\n    \"ultimosDigitos\": \"4821\",\n    \"limiteCredito\": 12000,\n    \"diaFechamento\": 3,\n    \"diaVencimento\": 10,\n    \"idConta\": \"{{idConta}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -712,6 +663,68 @@
                     }
                 },
                 {
+                    "name": "Salvar pagamento da parcela",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/compras-parceladas/{{idCompraParcelada}}/parcelas/1/pagamento",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "compras-parceladas",
+                                "{{idCompraParcelada}}",
+                                "parcelas",
+                                "1",
+                                "pagamento"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deletar pagamento da parcela",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/compras-parceladas/{{idCompraParcelada}}/parcelas/1/pagamento",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "compras-parceladas",
+                                "{{idCompraParcelada}}",
+                                "parcelas",
+                                "1",
+                                "pagamento"
+                            ]
+                        }
+                    }
+                },
+                {
                     "name": "Deletar compra parcelada",
                     "event": [
                         {
@@ -826,6 +839,64 @@
                             "path": [
                                 "faturas",
                                 "{{idFatura}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar pagamento da fatura",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/faturas/{{idFatura}}/pagamento",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "faturas",
+                                "{{idFatura}}",
+                                "pagamento"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deletar pagamento da fatura",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/faturas/{{idFatura}}/pagamento",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "faturas",
+                                "{{idFatura}}",
+                                "pagamento"
                             ]
                         }
                     }
@@ -1056,10 +1127,10 @@
             ]
         },
         {
-            "name": "Despesas recorrentes",
+            "name": "Recorrentes",
             "item": [
                 {
-                    "name": "Salvar despesa recorrente",
+                    "name": "Salvar recorrente",
                     "event": [
                         {
                             "listen": "test",
@@ -1091,7 +1162,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"descricao\": \"Streaming\",\n    \"valor\": 55.9,\n    \"idCategoria\": \"{{idCategoriaDespesa}}\",\n    \"frequencia\": \"MENSAL\",\n    \"proximoVencimento\": \"{{hoje}}\",\n    \"idOrigem\": \"{{idConta}}\",\n    \"situacao\": \"ATIVO\",\n    \"lancarAutomaticamente\": true,\n    \"observacoes\": \"Plano família.\"\n}",
+                            "raw": "{\n    \"tipo\": \"DESPESA\",\n    \"descricao\": \"Streaming\",\n    \"valor\": 55.9,\n    \"idCategoria\": \"{{idCategoriaDespesa}}\",\n    \"frequencia\": \"MENSAL\",\n    \"proximoVencimento\": \"{{hoje}}\",\n    \"idOrigem\": \"{{idConta}}\",\n    \"situacao\": \"ATIVO\",\n    \"lancarAutomaticamente\": true,\n    \"observacoes\": \"Plano família.\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1101,7 +1172,7 @@
                     }
                 },
                 {
-                    "name": "Listar despesas recorrentes",
+                    "name": "Listar recorrentes",
                     "event": [
                         {
                             "listen": "test",
@@ -1128,7 +1199,7 @@
                     }
                 },
                 {
-                    "name": "Atualizar despesa recorrente",
+                    "name": "Atualizar recorrente",
                     "event": [
                         {
                             "listen": "test",
@@ -1160,7 +1231,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"descricao\": \"Streaming Premium\",\n    \"valor\": 59.9,\n    \"idCategoria\": \"{{idCategoriaDespesa}}\",\n    \"frequencia\": \"MENSAL\",\n    \"proximoVencimento\": \"{{hoje}}\",\n    \"idOrigem\": \"{{idConta}}\",\n    \"situacao\": \"PAUSADO\",\n    \"lancarAutomaticamente\": false,\n    \"observacoes\": \"Plano família.\"\n}",
+                            "raw": "{\n    \"tipo\": \"DESPESA\",\n    \"descricao\": \"Streaming Premium\",\n    \"valor\": 59.9,\n    \"idCategoria\": \"{{idCategoriaDespesa}}\",\n    \"frequencia\": \"MENSAL\",\n    \"proximoVencimento\": \"{{hoje}}\",\n    \"idOrigem\": \"{{idConta}}\",\n    \"situacao\": \"PAUSADO\",\n    \"lancarAutomaticamente\": false,\n    \"observacoes\": \"Plano família.\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1170,7 +1241,7 @@
                     }
                 },
                 {
-                    "name": "Deletar despesa recorrente",
+                    "name": "Deletar recorrente",
                     "event": [
                         {
                             "listen": "test",
@@ -1432,7 +1503,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"nome\": \"CDB Liquidez Diária\",\n    \"classeAtivo\": \"CDB\",\n    \"instituicao\": \"Inter\",\n    \"aportado\": 5000,\n    \"valorAtual\": 5000,\n    \"dataInicio\": \"{{hoje}}\",\n    \"observacoes\": \"100% do CDI.\"\n}",
+                            "raw": "{\n    \"nome\": \"CDB Liquidez Diária\",\n    \"classeAtivo\": \"CDB\",\n    \"instituicao\": \"Inter\",\n    \"aportado\": 5000,\n    \"valorAtual\": 5000,\n    \"dataInicio\": \"{{hoje}}\",\n    \"reservaEmergencia\": false,\n    \"observacoes\": \"100% do CDI.\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1474,7 +1545,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"nome\": \"CDB Liquidez Diária 102% CDI\",\n    \"classeAtivo\": \"CDB\",\n    \"instituicao\": \"Inter\",\n    \"observacoes\": \"102% do CDI.\"\n}",
+                            "raw": "{\n    \"nome\": \"CDB Liquidez Diária 102% CDI\",\n    \"classeAtivo\": \"CDB\",\n    \"instituicao\": \"Inter\",\n    \"reservaEmergencia\": false,\n    \"observacoes\": \"102% do CDI.\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1518,6 +1589,49 @@
                         "body": {
                             "mode": "raw",
                             "raw": "{\n    \"valor\": 1000,\n    \"data\": \"{{hoje}}\",\n    \"descricao\": \"Aporte mensal\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar resgate",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/investimentos/{{idInvestimento}}/resgates",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "investimentos",
+                                "{{idInvestimento}}",
+                                "resgates"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"valor\": 500,\n    \"data\": \"{{hoje}}\",\n    \"descricao\": \"Resgate parcial\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1623,6 +1737,178 @@
                                 "investimentos",
                                 "{{idInvestimento}}"
                             ]
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar ação",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set(\"idAcao\", pm.response.json().id);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/investimentos/acoes",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "investimentos",
+                                "acoes"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"codigo\": \"PETR4\",\n    \"nome\": \"Petrobras\",\n    \"instituicao\": \"XP Investimentos\",\n    \"quantidade\": 100,\n    \"precoUnitario\": 32.5,\n    \"taxas\": 5,\n    \"cotacao\": 34.1,\n    \"dataInicio\": \"{{hoje}}\",\n    \"reservaEmergencia\": false,\n    \"observacoes\": \"Carteira de longo prazo.\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar compra de ações",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/investimentos/{{idAcao}}/compras",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "investimentos",
+                                "{{idAcao}}",
+                                "compras"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"quantidade\": 50,\n    \"precoUnitario\": 33.8,\n    \"taxas\": 2.5,\n    \"data\": \"{{hoje}}\",\n    \"descricao\": \"Compra do mês\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar venda de ações",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/investimentos/{{idAcao}}/vendas",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "investimentos",
+                                "{{idAcao}}",
+                                "vendas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"quantidade\": 20,\n    \"precoUnitario\": 35,\n    \"taxas\": 2.5,\n    \"data\": \"{{hoje}}\",\n    \"descricao\": \"Realização de lucro\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar cotação da ação",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/investimentos/{{idAcao}}/cotacoes",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "investimentos",
+                                "{{idAcao}}",
+                                "cotacoes"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"cotacao\": 34.9,\n    \"data\": \"{{hoje}}\",\n    \"descricao\": \"Fechamento do dia\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
                         }
                     }
                 }
@@ -1838,7 +2124,8 @@
                             "script": {
                                 "type": "text/javascript",
                                 "exec": [
-                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                                    "pm.collectionVariables.set(\"idAviso\", pm.response.json()[0]?.id ?? \"\");"
                                 ]
                             }
                         }
@@ -1854,6 +2141,308 @@
                             "path": [
                                 "avisos"
                             ]
+                        }
+                    }
+                },
+                {
+                    "name": "Buscar preferências dos avisos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/preferencias",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "preferencias"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar leitura do aviso",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/{{idAviso}}/leitura",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "{{idAviso}}",
+                                "leitura"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar adiamento do aviso",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/{{idAviso}}/adiamento",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "{{idAviso}}",
+                                "adiamento"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"dias\": 3\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Salvar leitura dos avisos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/leitura",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "leitura"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Atualizar preferências dos avisos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/preferencias",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "preferencias"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tiposDesligados\": [],\n    \"diasAntecedencia\": 15,\n    \"percentualLimiteCartao\": 70,\n    \"diasLembreteInvestimento\": 30,\n    \"diasLembreteMeta\": 30\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Deletar leitura do aviso",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/{{idAviso}}/leitura",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "{{idAviso}}",
+                                "leitura"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deletar leituras dos avisos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/avisos/leitura",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "avisos",
+                                "leitura"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Telas",
+            "item": [
+                {
+                    "name": "Buscar telas ocultas",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/telas/ocultas",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "telas",
+                                "ocultas"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Atualizar telas ocultas",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/telas/ocultas",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "telas",
+                                "ocultas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"telas\": []\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
                         }
                     }
                 }

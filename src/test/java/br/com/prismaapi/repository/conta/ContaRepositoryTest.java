@@ -34,4 +34,9 @@ class ContaRepositoryTest extends AbstractTest {
     void somarSaldoDoTotalTest() {
         Assertions.assertDoesNotThrow(() -> contaRepository.somarSaldoDoTotal());
     }
+
+    @Test
+    void travarSaldosTest() {
+        Assertions.assertDoesNotThrow(() -> contaRepository.travarSaldos());
+    }
 }

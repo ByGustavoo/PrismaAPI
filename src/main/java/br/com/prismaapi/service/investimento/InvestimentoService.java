@@ -142,6 +142,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvar(SalvarInvestimentoDTO salvarInvestimentoDTO) {
         log.info("Salvando o investimento... - Nome: {}", salvarInvestimentoDTO.nome());
+        contaRepository.travarSaldos();
+
         recusarAcaoPorValor(salvarInvestimentoDTO);
 
         var investimento = investimentoRepository.save(investimentoMapper.toEntity(salvarInvestimentoDTO));
@@ -154,6 +156,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarAcao(SalvarAcaoDTO salvarAcaoDTO) {
         log.info("Salvando a ação... - Código: {}", salvarAcaoDTO.codigo());
+        contaRepository.travarSaldos();
+
         var investimento = investimentoRepository.save(investimentoMapper.toEntity(salvarAcaoDTO, codigoDaAcao(salvarAcaoDTO.codigo())));
         var conta = buscarConta(salvarAcaoDTO.idConta());
 
@@ -164,6 +168,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO atualizar(UUID id, AtualizarInvestimentoDTO atualizarInvestimentoDTO) {
         log.info("Atualizando o investimento... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarClasse(investimento, atualizarInvestimentoDTO.classeAtivo());
 
@@ -178,6 +184,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarAporte(UUID id, SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO) {
         log.info("Salvando o aporte do investimento... - ID: [{}] - Data: {}", id, salvarAporteInvestimentoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorValor(investimento);
         validarData(investimento, salvarAporteInvestimentoDTO.data(), "do aporte");
@@ -192,6 +200,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarResgate(UUID id, SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO) {
         log.info("Salvando o resgate do investimento... - ID: [{}] - Data: {}", id, salvarResgateInvestimentoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorValor(investimento);
         validarData(investimento, salvarResgateInvestimentoDTO.data(), "do resgate");
@@ -207,6 +217,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarSaldo(UUID id, SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO) {
         log.info("Salvando o saldo do investimento... - ID: [{}] - Data: {}", id, salvarSaldoInvestimentoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorValor(investimento);
         validarData(investimento, salvarSaldoInvestimentoDTO.data(), "do saldo");
@@ -220,6 +232,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarCompra(UUID id, SalvarCompraAcaoDTO salvarCompraAcaoDTO) {
         log.info("Salvando a compra de ações... - ID: [{}] - Data: {}", id, salvarCompraAcaoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorQuantidade(investimento);
         validarData(investimento, salvarCompraAcaoDTO.data(), "da compra");
@@ -235,6 +249,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarVenda(UUID id, SalvarVendaAcaoDTO salvarVendaAcaoDTO) {
         log.info("Salvando a venda de ações... - ID: [{}] - Data: {}", id, salvarVendaAcaoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorQuantidade(investimento);
         validarData(investimento, salvarVendaAcaoDTO.data(), "da venda");
@@ -251,6 +267,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public InvestimentoDTO salvarCotacao(UUID id, SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO) {
         log.info("Salvando a cotação da ação... - ID: [{}] - Data: {}", id, salvarCotacaoAcaoDTO.data());
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         validarPorQuantidade(investimento);
         validarData(investimento, salvarCotacaoAcaoDTO.data(), "da cotação");
@@ -265,6 +283,8 @@ public class InvestimentoService {
     @LimparCachesDeInvestimento
     public void deletar(UUID id) {
         log.info("Deletando o investimento... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var investimento = buscar(id);
         var lancamentos = lancamentoRepository.findByMovimentacaoInvestimentoInvestimentoId(id);
 

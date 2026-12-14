@@ -179,6 +179,10 @@ relatório HTML em `build/reports/jacoco`.
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
 - Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
+- **O `collection.json` cobre os 65 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
+  confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
+  novo entram nele no mesmo trabalho
+- **Corpo que não é JSON responde `415`**, pelo `HttpMediaTypeNotSupportedException` do handler
 - **Resposta de erro não vaza detalhe interno.** `detail` é a frase para o toast; `errors` só
   existe na validação de campo, com uma mensagem por campo (a de ausência vence quando o campo
   quebra mais de uma regra). Nas falhas técnicas o `GlobalExceptionHandler` loga a exceção e
@@ -221,6 +225,18 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `PENDENTE` e `AGENDADO` não mexem, qualquer que seja a data, e lançamento em cartão só mexe em conta
   quando a fatura dele é paga (abaixo). Como `PAGO` não aceita data futura, nenhum lançamento comum
   precisa de tarefa agendada; a única é a das recorrentes que lançam sozinhas (abaixo).
+- **Toda gravação que mexe em dinheiro começa por `contaRepository.travarSaldos()`**, um
+  `pg_advisory_xact_lock` que o PostgreSQL solta no fim da transação. O saldo é lido, somado em Java e
+  gravado, então duas gravações no mesmo instante partiam do mesmo número e uma apagava a outra: 20
+  despesas de R$ 10 em paralelo baixavam R$ 40. A trava precisa ser a primeira instrução do método,
+  antes de qualquer leitura, porque entidade já carregada não é relida depois da espera. Ela é uma só
+  para o sistema, e não por linha: travar conta por conta exigiria recarregar entidades e ordenar as
+  contas para uma transferência não travar a outra, e num app de uso pessoal a fila não se nota. Valem
+  lançamento, pagamento de parcela e de fatura, investimento, recorrente que lança, e a edição e a
+  exclusão de conta, cartão e compra parcelada. Service novo que mude `contas.saldo`, `cartoes.saldo` ou
+  a posição de um investimento chama a trava também.
+- **Data de lançamento e primeiro mês de compra vão até 2100** (`PeriodoUtil.validarAno`, `400`). Um mês
+  depois de 9999 não cabe em `yyyy-MM`, e uma única compra assim derrubava `GET /faturas` com `500`.
 - **Pagar parcela ou fatura debita a conta de pagamento do cartão** (`cartoes.id_conta`, que no crédito
   é opcional e no débito continua sendo a conta que ele movimenta). Sem ela o pagamento responde `409`
   (`CartaoSemContaDePagamentoException`). São dois caminhos, porque todo cálculo de saldo parte de que
@@ -430,7 +446,8 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `resultado`, receitas menos despesas do filtro inteiro, sem transferências). Página negativa ou tamanho
   fora da faixa responde `400` (`RequisicaoInvalidaException`). Empates de descrição e valor seguem do
   mais recente para o mais antigo, e o `id` fecha a ordem, para uma página não repetir item da outra.
-  É a única listagem paginada, com DTO próprio, e não um `Page<T>` genérico.
+  É a única listagem paginada, com DTO próprio, e não um `Page<T>` genérico. Página cujo deslocamento
+  passa do `int` (`pagina` x `tamanho`) também responde `400`.
 - **O resultado do filtro sai de um fragmento de repositório** (`LancamentoRepositoryCustom` e
   `LancamentoRepositoryImpl`; o sufixo `Impl` é o que o Spring Data procura): uma Criteria com
   `SUM(CASE ...)` sobre a mesma `LancamentoSpecification`, para somar no banco sem carregar linhas. O

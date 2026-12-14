@@ -15,4 +15,11 @@ public final class PeriodoUtil {
             throw new RequisicaoInvalidaException("O período informado é inválido!");
         }
     }
+
+    public static void validarAno(int ano) {
+        if (ano > 2100) {
+            log.warn("O ano informado está além do limite! - Ano: {}", ano);
+            throw new RequisicaoInvalidaException("A data precisa ser de 2100 ou antes!");
+        }
+    }
 }
