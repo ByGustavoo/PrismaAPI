@@ -2,25 +2,24 @@ package br.com.prismaapi.service.dashboard;
 
 import br.com.prismaapi.enums.MesDoAno;
 import br.com.prismaapi.enums.TipoLancamento;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.dashboard.DashboardDTO;
+import br.com.prismaapi.model.dto.dashboard.DashboardRequestDTO;
+import br.com.prismaapi.model.dto.dashboard.DashboardResponseDTO;
 import br.com.prismaapi.model.dto.dashboard.LinhaDoSaldo;
 import br.com.prismaapi.model.dto.dashboard.PeriodoDashboard;
-import br.com.prismaapi.model.dto.dashboard.fluxo.FluxoDTO;
-import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaDTO;
-import br.com.prismaapi.model.dto.dashboard.gasto.diario.GastoDiarioDTO;
+import br.com.prismaapi.model.dto.dashboard.fluxo.FluxoResponseDTO;
+import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaResponseDTO;
+import br.com.prismaapi.model.dto.dashboard.gasto.diario.GastoDiarioResponseDTO;
 import br.com.prismaapi.model.dto.dashboard.projection.MovimentoDiarioProjecao;
-import br.com.prismaapi.model.dto.dashboard.saldo.SaldoDTO;
-import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoDTO;
-import br.com.prismaapi.model.dto.investimento.PontoEvolucaoDTO;
-import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
+import br.com.prismaapi.model.dto.dashboard.saldo.SaldoResponseDTO;
+import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.PontoEvolucaoResponseDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoResponseDTO;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
 import br.com.prismaapi.model.mapper.lancamento.LancamentoMapper;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.service.investimento.InvestimentoService;
 import br.com.prismaapi.service.saldo.SaldoService;
-import br.com.prismaapi.util.PeriodoUtil;
 import br.com.prismaapi.util.ValorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,11 +50,10 @@ public class DashboardService {
 
     @Cacheable("dashboard")
     @Transactional(readOnly = true)
-    public DashboardDTO resumir(YearMonth dataInicial, YearMonth dataFinal) {
-        log.info("Resumindo o dashboard... - Data Inicial: {} - Data Final: {}", dataInicial, dataFinal);
-        validar(dataInicial, dataFinal);
+    public DashboardResponseDTO resumir(DashboardRequestDTO dashboardRequestDTO) {
+        log.info("Resumindo o dashboard... - Data Inicial: {} - Data Final: {}", dashboardRequestDTO.dataInicial(), dashboardRequestDTO.dataFinal());
 
-        var periodo = PeriodoDashboard.resolver(dataInicial, dataFinal, LocalDate.now());
+        var periodo = PeriodoDashboard.resolver(dashboardRequestDTO.dataInicial(), dashboardRequestDTO.dataFinal(), LocalDate.now());
         var anterior = periodo.anterior();
         var linhaDoSaldo = montarLinhaDoSaldo(periodo, anterior);
         var movimentosDaJanela = lancamentoRepository.agruparReceitasEDespesasPorDia(periodo.primeiroDiaDaJanela(), periodo.ultimoDiaDaJanela());
@@ -72,19 +70,19 @@ public class DashboardService {
         var patrimonio = saldoAtual.add(carteira.valor());
         var patrimonioAnterior = saldoAnterior.add(carteiraNosCortes.getLast().valor());
 
-        return new DashboardDTO(
+        return new DashboardResponseDTO(
                 periodo.dataInicial().toString(),
                 periodo.dataFinal().toString(),
                 ValorUtil.dinheiro(saldoAtual),
-                VariacaoDTO.entre(saldoAtual, saldoAnterior),
+                VariacaoResponseDTO.entre(saldoAtual, saldoAnterior),
                 ValorUtil.dinheiro(receitas),
-                VariacaoDTO.entre(receitas, ValorUtil.zeroSeNulo(resumo.receitasAnteriores())),
+                VariacaoResponseDTO.entre(receitas, ValorUtil.zeroSeNulo(resumo.receitasAnteriores())),
                 ValorUtil.dinheiro(despesas),
-                VariacaoDTO.entre(despesas, ValorUtil.zeroSeNulo(resumo.despesasAnteriores())),
+                VariacaoResponseDTO.entre(despesas, ValorUtil.zeroSeNulo(resumo.despesasAnteriores())),
                 ValorUtil.dinheiro(carteira.valor()),
-                VariacaoDTO.entre(carteira.valor(), carteira.aportado()),
+                VariacaoResponseDTO.entre(carteira.valor(), carteira.aportado()),
                 ValorUtil.dinheiro(patrimonio),
-                VariacaoDTO.entre(patrimonio, patrimonioAnterior),
+                VariacaoResponseDTO.entre(patrimonio, patrimonioAnterior),
                 faturaService.faturaEmDestaque(periodo.dataFinal(), periodo.hoje()),
                 historicoSaldo(periodo, linhaDoSaldo),
                 fluxoCaixa(periodo, movimentosDaJanela),
@@ -93,16 +91,7 @@ public class DashboardService {
                 lancamentosRecentes(periodo));
     }
 
-    private void validar(YearMonth dataInicial, YearMonth dataFinal) {
-        if ((dataInicial == null) != (dataFinal == null)) {
-            log.warn("O período informado é inválido!");
-            throw new RequisicaoInvalidaException("O período informado é inválido!");
-        }
-
-        PeriodoUtil.validar(dataInicial, dataFinal);
-    }
-
-    private List<PontoEvolucaoDTO> carteiraNosCortes(PeriodoDashboard periodo, PeriodoDashboard anterior) {
+    private List<PontoEvolucaoResponseDTO> carteiraNosCortes(PeriodoDashboard periodo, PeriodoDashboard anterior) {
         return investimentoService.evolucaoNosMeses(List.of(YearMonth.from(periodo.dataDeCorte()), YearMonth.from(anterior.dataDeCorte())));
     }
 
@@ -115,13 +104,13 @@ public class DashboardService {
         return saldoService.linhaDoSaldo(datasDeCorte, periodo.hoje());
     }
 
-    private List<SaldoDTO> historicoSaldo(PeriodoDashboard periodo, LinhaDoSaldo linhaDoSaldo) {
+    private List<SaldoResponseDTO> historicoSaldo(PeriodoDashboard periodo, LinhaDoSaldo linhaDoSaldo) {
         return periodo.mesesDaJanela().stream()
-                .map(mes -> new SaldoDTO(MesDoAno.rotulo(mes), ValorUtil.dinheiro(linhaDoSaldo.em(periodo.dataDeCorte(mes)))))
+                .map(mes -> new SaldoResponseDTO(MesDoAno.rotulo(mes), ValorUtil.dinheiro(linhaDoSaldo.em(periodo.dataDeCorte(mes)))))
                 .toList();
     }
 
-    private List<FluxoDTO> fluxoCaixa(PeriodoDashboard periodo, List<MovimentoDiarioProjecao> movimentos) {
+    private List<FluxoResponseDTO> fluxoCaixa(PeriodoDashboard periodo, List<MovimentoDiarioProjecao> movimentos) {
         var totais = movimentos.stream()
                 .collect(Collectors.groupingBy(
                         movimento -> YearMonth.from(movimento.data()),
@@ -132,14 +121,14 @@ public class DashboardService {
                 .toList();
     }
 
-    private FluxoDTO fluxoDoMes(YearMonth mes, Map<TipoLancamento, BigDecimal> totais) {
-        return new FluxoDTO(
+    private FluxoResponseDTO fluxoDoMes(YearMonth mes, Map<TipoLancamento, BigDecimal> totais) {
+        return new FluxoResponseDTO(
                 MesDoAno.rotulo(mes),
                 ValorUtil.dinheiro(totais.get(TipoLancamento.RECEITA)),
                 ValorUtil.dinheiro(totais.get(TipoLancamento.DESPESA)));
     }
 
-    private List<GastoDiarioDTO> gastoDiario(PeriodoDashboard periodo, List<MovimentoDiarioProjecao> movimentos) {
+    private List<GastoDiarioResponseDTO> gastoDiario(PeriodoDashboard periodo, List<MovimentoDiarioProjecao> movimentos) {
         var inicio = periodo.primeiroDiaDaJanela();
         var fim = periodo.ultimoDiaDaJanela();
 
@@ -147,24 +136,24 @@ public class DashboardService {
                 .filter(movimento -> movimento.tipo() == TipoLancamento.DESPESA)
                 .collect(Collectors.toMap(MovimentoDiarioProjecao::data, MovimentoDiarioProjecao::valor));
 
-        var serie = new ArrayList<GastoDiarioDTO>();
+        var serie = new ArrayList<GastoDiarioResponseDTO>();
         for (var dia = inicio; !dia.isAfter(fim); dia = dia.plusDays(1)) {
-            serie.add(new GastoDiarioDTO(dia.toString(), ValorUtil.dinheiro(gastos.get(dia))));
+            serie.add(new GastoDiarioResponseDTO(dia.toString(), ValorUtil.dinheiro(gastos.get(dia))));
         }
         return serie;
     }
 
-    private List<GastoCategoriaDTO> gastoPorCategoria(PeriodoDashboard periodo, BigDecimal totalDeDespesas) {
+    private List<GastoCategoriaResponseDTO> gastoPorCategoria(PeriodoDashboard periodo, BigDecimal totalDeDespesas) {
         return lancamentoRepository.agruparPorCategoria(TipoLancamento.DESPESA, periodo.primeiroDia(), periodo.ultimoDia())
                 .stream()
-                .map(gasto -> new GastoCategoriaDTO(
+                .map(gasto -> new GastoCategoriaResponseDTO(
                         categoriaMapper.toDTO(gasto.categoria()),
                         ValorUtil.dinheiro(gasto.valor()),
                         ValorUtil.fracao(gasto.valor(), totalDeDespesas)))
                 .toList();
     }
 
-    private List<LancamentoDTO> lancamentosRecentes(PeriodoDashboard periodo) {
+    private List<LancamentoResponseDTO> lancamentosRecentes(PeriodoDashboard periodo) {
         return lancamentoRepository
                 .buscarRecentes(periodo.primeiroDia(), periodo.ultimoDia(), PageRequest.ofSize(6))
                 .stream()

@@ -98,7 +98,7 @@ fica em `http://localhost:9017/PrismaAPI/swagger-ui.html`.
 
 ## 🔌 API
 
-São 16 recursos sob `/PrismaAPI/v1`, com 64 endpoints. Cada um é documentado no Swagger pela
+São 17 recursos sob `/PrismaAPI/v1`, com 65 endpoints. Cada um é documentado no Swagger pela
 interface `<Recurso>Docs`.
 
 | Recurso | Endpoints | O que faz |
@@ -117,6 +117,7 @@ interface `<Recurso>Docs`.
 | `/previsao` | 1 | Projeção do resto do mês e dos meses seguintes |
 | `/recorrentes` | 4 | Receitas e despesas recorrentes, com lançamento automático |
 | `/relatorios` | 1 | Resumo por recorte de datas |
+| `/simulacoes` | 1 | Simulação de uma compra à vista e parcelada sobre o saldo previsto |
 | `/sistema` | 1 | Versão e data do build |
 | `/telas` | 2 | Telas ocultas no menu |
 
@@ -180,7 +181,7 @@ src/main/java/br/com/prismaapi
 ├── model                       # dto, entity e mapper (MapStruct)
 ├── repository                  # Repositórios Spring Data, Specifications e busca sem acento
 ├── service                     # Regras de negócio e cálculos
-└── util                        # ValorUtil, TextoUtil, PeriodoUtil e SaldoUtil
+└── util                        # ValorUtil, TextoUtil e SaldoUtil
 
 src/main/resources
 ├── application.yaml            # Configuração por perfil (dev, prod, test)

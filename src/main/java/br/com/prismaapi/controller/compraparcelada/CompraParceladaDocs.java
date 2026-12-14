@@ -1,10 +1,10 @@
 package br.com.prismaapi.controller.compraparcelada;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.PlanoCompraParceladaDTO;
-import br.com.prismaapi.model.dto.compraparcelada.SalvarCompraParceladaDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaRequestDTO;
+import br.com.prismaapi.model.dto.compraparcelada.CompraParceladaResponseDTO;
+import br.com.prismaapi.model.dto.compraparcelada.PagamentoParcelaResponseDTO;
+import br.com.prismaapi.model.dto.compraparcelada.PlanoCompraParceladaResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -48,7 +47,7 @@ public interface CompraParceladaDocs {
                     em aberto é a ATUAL e as demais são FUTURA; parcelaAtual vem nula quando a compra já \
                     foi quitada. pagamentoAntecipado marca a parcela paga antes do vencimento, a única \
                     cujo pagamento pode ser desfeito.""")
-    ResponseEntity<List<PlanoCompraParceladaDTO>> listarComprasParceladas(
+    ResponseEntity<List<PlanoCompraParceladaResponseDTO>> listarComprasParceladas(
             @Parameter(description = "Id do cartão; sem ele, retorna as compras de todos os cartões")
             @RequestParam(required = false) UUID idCartao);
 
@@ -81,7 +80,7 @@ public interface CompraParceladaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<CompraParceladaDTO> salvarCompraParcelada(@RequestBody @Valid SalvarCompraParceladaDTO salvarCompraParceladaDTO);
+    ResponseEntity<CompraParceladaResponseDTO> salvarCompraParcelada(@RequestBody CompraParceladaRequestDTO compraParceladaRequestDTO);
 
     @PostMapping("/{id}/parcelas/{numero}/pagamento")
     @Operation(
@@ -118,7 +117,7 @@ public interface CompraParceladaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<PagamentoParcelaDTO> salvarPagamentoParcela(
+    ResponseEntity<PagamentoParcelaResponseDTO> salvarPagamentoParcela(
             @Parameter(description = "Id da compra parcelada")
             @PathVariable UUID id,
 
@@ -156,11 +155,11 @@ public interface CompraParceladaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<CompraParceladaDTO> atualizarCompraParcelada(
+    ResponseEntity<CompraParceladaResponseDTO> atualizarCompraParcelada(
             @Parameter(description = "Id da compra parcelada")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarCompraParceladaDTO salvarCompraParceladaDTO);
+            @RequestBody CompraParceladaRequestDTO compraParceladaRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

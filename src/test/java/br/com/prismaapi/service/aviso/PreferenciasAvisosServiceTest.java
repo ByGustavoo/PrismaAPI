@@ -2,7 +2,7 @@ package br.com.prismaapi.service.aviso;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.TipoAviso;
-import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosRequestDTO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,14 +24,14 @@ class PreferenciasAvisosServiceTest extends AbstractTest {
 
     @Test
     void atualizarTest() {
-        var preferenciasAvisosDTO = new PreferenciasAvisosDTO(
+        var preferenciasAvisosRequestDTO = new PreferenciasAvisosRequestDTO(
                 List.of(TipoAviso.RECEITA_PREVISTA),
                 7,
                 80,
                 60,
                 7);
 
-        var preferencias = Assertions.assertDoesNotThrow(() -> preferenciasAvisosService.atualizar(preferenciasAvisosDTO));
+        var preferencias = Assertions.assertDoesNotThrow(() -> preferenciasAvisosService.atualizar(preferenciasAvisosRequestDTO));
         Assertions.assertNotNull(preferencias);
     }
 }

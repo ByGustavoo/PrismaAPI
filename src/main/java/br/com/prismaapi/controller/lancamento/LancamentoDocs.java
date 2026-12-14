@@ -1,13 +1,10 @@
 package br.com.prismaapi.controller.lancamento;
 
-import br.com.prismaapi.enums.DirecaoOrdenacao;
-import br.com.prismaapi.enums.OrdenacaoLancamento;
-import br.com.prismaapi.enums.SituacaoLancamento;
-import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.lancamento.LancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.PaginaLancamentosDTO;
-import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoResponseDTO;
+import br.com.prismaapi.model.dto.lancamento.PaginaLancamentosResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,12 +12,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import org.springframework.format.annotation.DateTimeFormat;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
 @Tag(name = "Lançamento", description = "Endpoints relacionados a receitas, despesas e transferências")
@@ -52,39 +47,7 @@ public interface LancamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<PaginaLancamentosDTO> listarLancamentos(
-            @Parameter(description = "Tipo do lançamento", example = "DESPESA")
-            @RequestParam(required = false) TipoLancamento tipo,
-
-            @Parameter(description = "Texto buscado na descrição, na observação, na categoria, na origem ou no destino", example = "saude")
-            @RequestParam(required = false) String busca,
-
-            @Parameter(description = "Início do período, inclusivo", example = "2026-09-01")
-            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate dataInicial,
-
-            @Parameter(description = "Fim do período, inclusivo", example = "2026-09-30")
-            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate dataFinal,
-
-            @Parameter(description = "Id da categoria")
-            @RequestParam(required = false) UUID idCategoria,
-
-            @Parameter(description = "Id da conta ou do cartão de origem; em transferências, casa também com a conta de destino")
-            @RequestParam(required = false) UUID idOrigem,
-
-            @Parameter(description = "Situação do lançamento", example = "PAGO")
-            @RequestParam(required = false) SituacaoLancamento situacao,
-
-            @Parameter(description = "Número da página, começando em zero", example = "0")
-            @RequestParam(defaultValue = "0") int pagina,
-
-            @Parameter(description = "Quantidade de lançamentos por página, de 1 a 100", example = "25")
-            @RequestParam(defaultValue = "25") int tamanho,
-
-            @Parameter(description = "Campo da ordenação; empates seguem do mais recente para o mais antigo", example = "DATA")
-            @RequestParam(defaultValue = "DATA") OrdenacaoLancamento ordenacao,
-
-            @Parameter(description = "Direção da ordenação", example = "DESC")
-            @RequestParam(defaultValue = "DESC") DirecaoOrdenacao direcao);
+    ResponseEntity<PaginaLancamentosResponseDTO> listarLancamentos(@ParameterObject FiltroLancamentoRequestDTO filtroLancamentoRequestDTO);
 
     @GetMapping("/{id}")
     @Operation(
@@ -107,7 +70,7 @@ public interface LancamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<LancamentoDTO> buscarLancamento(
+    ResponseEntity<LancamentoResponseDTO> buscarLancamento(
             @Parameter(description = "Id do lançamento")
             @PathVariable UUID id);
 
@@ -137,7 +100,7 @@ public interface LancamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<LancamentoDTO> salvarLancamento(@RequestBody @Valid SalvarLancamentoDTO salvarLancamentoDTO);
+    ResponseEntity<LancamentoResponseDTO> salvarLancamento(@RequestBody LancamentoRequestDTO lancamentoRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -177,11 +140,11 @@ public interface LancamentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<LancamentoDTO> atualizarLancamento(
+    ResponseEntity<LancamentoResponseDTO> atualizarLancamento(
             @Parameter(description = "Id do lançamento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarLancamentoDTO salvarLancamentoDTO);
+            @RequestBody LancamentoRequestDTO lancamentoRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

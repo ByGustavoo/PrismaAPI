@@ -6,9 +6,8 @@ import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.exceptions.CartaoComHistoricoException;
 import br.com.prismaapi.exceptions.CartaoNaoEncontradoException;
 import br.com.prismaapi.exceptions.ContaVinculadaInexistenteException;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.cartao.CartaoDTO;
-import br.com.prismaapi.model.dto.cartao.SalvarCartaoDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
+import br.com.prismaapi.model.dto.cartao.CartaoResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.mapper.cartao.CartaoMapper;
@@ -28,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -47,41 +45,41 @@ public class CartaoService {
 
     @Cacheable("cartoes")
     @Transactional(readOnly = true)
-    public List<CartaoDTO> listar() {
+    public List<CartaoResponseDTO> listar() {
         log.info("Listando os cartões...");
         var cartoes = cartaoRepository.buscarComConta();
         var limitesComprometidos = faturaService.limitesComprometidos(cartoes, LocalDate.now());
 
         return cartoes.stream()
                 .map(cartao -> cartaoMapper.toDTO(cartao, limitesComprometidos.get(cartao.getId())))
-                .sorted(Comparator.comparing((CartaoDTO cartao) -> ORDEM_DOS_TIPOS.indexOf(cartao.tipo()))
+                .sorted(Comparator.comparing((CartaoResponseDTO cartao) -> ORDEM_DOS_TIPOS.indexOf(cartao.tipo()))
                         .thenComparing(cartao -> cartao.situacao() != Situacao.ATIVO)
-                        .thenComparing(CartaoDTO::nome, TextoUtil.ORDEM_ALFABETICA)
-                        .thenComparing(CartaoDTO::instituicao, TextoUtil.ORDEM_ALFABETICA))
+                        .thenComparing(CartaoResponseDTO::nome, TextoUtil.ORDEM_ALFABETICA)
+                        .thenComparing(CartaoResponseDTO::instituicao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
     @Transactional
     @LimparCachesDeCartao
-    public CartaoDTO salvar(SalvarCartaoDTO salvarCartaoDTO) {
-        log.info("Salvando o cartão... - Nome: {} - Tipo: {}", salvarCartaoDTO.nome(), salvarCartaoDTO.tipo());
-        validarCamposDoTipo(salvarCartaoDTO);
+    public CartaoResponseDTO salvar(CartaoRequestDTO cartaoRequestDTO) {
+        log.info("Salvando o cartão... - Nome: {} - Tipo: {}", cartaoRequestDTO.nome(), cartaoRequestDTO.tipo());
 
-        var cartao = cartaoMapper.toEntity(salvarCartaoDTO.semCamposDeOutroTipo());
-        cartao.setConta(contaDoTipo(salvarCartaoDTO));
+        var cartao = cartaoMapper.toEntity(cartaoRequestDTO.semCamposDeOutroTipo());
+        cartao.setConta(contaDoTipo(cartaoRequestDTO));
 
         return toDTO(cartaoRepository.save(cartao));
     }
 
     @Transactional
     @LimparCachesDeCartao
-    public CartaoDTO atualizar(UUID id, SalvarCartaoDTO salvarCartaoDTO) {
+    public CartaoResponseDTO atualizar(UUID id, CartaoRequestDTO cartaoRequestDTO) {
         log.info("Atualizando o cartão... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var cartao = buscar(id);
 
-        validarCamposDoTipo(salvarCartaoDTO);
-        cartaoMapper.updateEntity(salvarCartaoDTO.semCamposDeOutroTipo(), cartao);
-        cartao.setConta(contaDoTipo(salvarCartaoDTO));
+        cartaoMapper.updateEntity(cartaoRequestDTO.semCamposDeOutroTipo(), cartao);
+        cartao.setConta(contaDoTipo(cartaoRequestDTO));
 
         return toDTO(cartao);
     }
@@ -90,6 +88,8 @@ public class CartaoService {
     @LimparCachesDeCartao
     public void deletar(UUID id) {
         log.info("Deletando o cartão... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var cartao = buscar(id);
 
         validarHistorico(id);
@@ -115,35 +115,21 @@ public class CartaoService {
         }
     }
 
-    private CartaoDTO toDTO(Cartao cartao) {
+    private CartaoResponseDTO toDTO(Cartao cartao) {
         var limitesComprometidos = faturaService.limitesComprometidos(List.of(cartao), LocalDate.now());
         return cartaoMapper.toDTO(cartao, limitesComprometidos.get(cartao.getId()));
     }
 
-    private void validarCamposDoTipo(SalvarCartaoDTO salvarCartaoDTO) {
-        switch (salvarCartaoDTO.tipo()) {
-            case CREDITO -> {
-                exigir(salvarCartaoDTO.limiteCredito(), "Informe o limite do cartão!");
-                exigir(salvarCartaoDTO.diaFechamento(), "Informe um dia de fechamento entre 1 e 31!");
-                exigir(salvarCartaoDTO.diaVencimento(), "Informe um dia de vencimento entre 1 e 31!");
-            }
-            case DEBITO -> {
-            }
-            case VALE_ALIMENTACAO, VALE_REFEICAO -> exigir(salvarCartaoDTO.saldo(), "Informe um saldo válido para o cartão!");
-        }
-    }
-
-    private Conta contaDoTipo(SalvarCartaoDTO salvarCartaoDTO) {
-        return switch (salvarCartaoDTO.tipo()) {
-            case CREDITO -> buscarContaDePagamento(salvarCartaoDTO.idConta());
-            case DEBITO -> buscarContaVinculada(salvarCartaoDTO.idConta());
+    private Conta contaDoTipo(CartaoRequestDTO cartaoRequestDTO) {
+        return switch (cartaoRequestDTO.tipo()) {
+            case CREDITO -> buscarContaDePagamento(cartaoRequestDTO.idConta());
+            case DEBITO -> buscarContaVinculada(cartaoRequestDTO.idConta());
             case VALE_ALIMENTACAO, VALE_REFEICAO -> null;
         };
     }
 
     private Conta buscarContaVinculada(UUID idConta) {
-        return Optional.ofNullable(idConta)
-                .flatMap(contaRepository::findById)
+        return contaRepository.findById(idConta)
                 .orElseThrow(() -> {
                     log.error("Escolha a conta vinculada ao cartão de débito!");
                     return new ContaVinculadaInexistenteException("Escolha a conta vinculada ao cartão de débito!");
@@ -158,12 +144,5 @@ public class CartaoService {
                     log.error("A conta de pagamento informada não existe!");
                     return new ContaVinculadaInexistenteException("A conta de pagamento informada não existe!");
                 });
-    }
-
-    private void exigir(Object valor, String mensagem) {
-        if (valor == null) {
-            log.warn(mensagem);
-            throw new RequisicaoInvalidaException(mensagem);
-        }
     }
 }

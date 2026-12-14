@@ -2,6 +2,7 @@ package br.com.prismaapi.repository.meta;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.SituacaoMeta;
+import br.com.prismaapi.model.dto.meta.FiltroMetaRequestDTO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,6 @@ class MetaRepositoryTest extends AbstractTest {
 
     @Test
     void findAllTest() {
-        Assertions.assertDoesNotThrow(() -> metaRepository.findAll(MetaSpecification.filtrar(SituacaoMeta.ACOMPANHANDO, "Notebook")));
+        Assertions.assertDoesNotThrow(() -> metaRepository.findAll(MetaSpecification.filtrar(new FiltroMetaRequestDTO(SituacaoMeta.ACOMPANHANDO, "Notebook"))));
     }
 }

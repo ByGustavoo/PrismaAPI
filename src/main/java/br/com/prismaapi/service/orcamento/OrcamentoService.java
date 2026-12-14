@@ -8,12 +8,12 @@ import br.com.prismaapi.exceptions.CategoriaDeReceitaException;
 import br.com.prismaapi.exceptions.CategoriaInexistenteException;
 import br.com.prismaapi.exceptions.OrcamentoDuplicadoException;
 import br.com.prismaapi.exceptions.OrcamentoNaoEncontradoException;
-import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaDTO;
+import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaResponseDTO;
 import br.com.prismaapi.model.dto.dashboard.projection.GastoCategoriaProjecao;
-import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.OrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.SalvarOrcamentoDTO;
-import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoDTO;
+import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoRequestDTO;
+import br.com.prismaapi.model.dto.orcamento.OrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.orcamento.VisaoGeralOrcamentoResponseDTO;
 import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.orcamento.Orcamento;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
@@ -53,7 +53,7 @@ public class OrcamentoService {
 
     @Cacheable("orcamentos")
     @Transactional(readOnly = true)
-    public VisaoGeralOrcamentoDTO visaoGeral(YearMonth mes) {
+    public VisaoGeralOrcamentoResponseDTO visaoGeral(YearMonth mes) {
         log.info("Buscando a visão geral do orçamento... - Mês: {}", mes);
         var hoje = LocalDate.now();
         var referencia = mes != null ? mes : YearMonth.from(hoje);
@@ -65,9 +65,9 @@ public class OrcamentoService {
         var itens = consumos(orcamentos, gastoPorCategoria(gastos), diasDecorridos, diasNoMes);
 
         var planejado = ValorUtil.somarEmReais(orcamentos.stream().map(Orcamento::getLimiteMensal));
-        var gasto = ValorUtil.somarEmReais(itens.stream().map(ConsumoOrcamentoDTO::gasto));
+        var gasto = ValorUtil.somarEmReais(itens.stream().map(ConsumoOrcamentoResponseDTO::gasto));
 
-        return new VisaoGeralOrcamentoDTO(
+        return new VisaoGeralOrcamentoResponseDTO(
                 referencia,
                 planejado,
                 gasto,
@@ -82,21 +82,21 @@ public class OrcamentoService {
 
     @Transactional
     @LimparCachesDeOrcamento
-    public OrcamentoDTO salvar(SalvarOrcamentoDTO salvarOrcamentoDTO) {
-        log.info("Salvando o orçamento... - ID da Categoria: [{}]", salvarOrcamentoDTO.idCategoria());
-        var categoria = categoriaDoOrcamento(salvarOrcamentoDTO.idCategoria(), null);
+    public OrcamentoResponseDTO salvar(OrcamentoRequestDTO orcamentoRequestDTO) {
+        log.info("Salvando o orçamento... - ID da Categoria: [{}]", orcamentoRequestDTO.idCategoria());
+        var categoria = categoriaDoOrcamento(orcamentoRequestDTO.idCategoria(), null);
 
-        return orcamentoMapper.toDTO(orcamentoRepository.save(orcamentoMapper.toEntity(salvarOrcamentoDTO, categoria)));
+        return orcamentoMapper.toDTO(orcamentoRepository.save(orcamentoMapper.toEntity(orcamentoRequestDTO, categoria)));
     }
 
     @Transactional
     @LimparCachesDeOrcamento
-    public OrcamentoDTO atualizar(UUID id, SalvarOrcamentoDTO salvarOrcamentoDTO) {
+    public OrcamentoResponseDTO atualizar(UUID id, OrcamentoRequestDTO orcamentoRequestDTO) {
         log.info("Atualizando o orçamento... - ID: [{}]", id);
         var orcamento = buscar(id);
-        var categoria = categoriaDoOrcamento(salvarOrcamentoDTO.idCategoria(), id);
+        var categoria = categoriaDoOrcamento(orcamentoRequestDTO.idCategoria(), id);
 
-        orcamentoMapper.updateEntity(salvarOrcamentoDTO, categoria, orcamento);
+        orcamentoMapper.updateEntity(orcamentoRequestDTO, categoria, orcamento);
 
         return orcamentoMapper.toDTO(orcamento);
     }
@@ -150,19 +150,19 @@ public class OrcamentoService {
         }
     }
 
-    private List<ConsumoOrcamentoDTO> consumos(List<Orcamento> orcamentos, Map<UUID, BigDecimal> gastoPorCategoria, int diasDecorridos, int diasNoMes) {
+    private List<ConsumoOrcamentoResponseDTO> consumos(List<Orcamento> orcamentos, Map<UUID, BigDecimal> gastoPorCategoria, int diasDecorridos, int diasNoMes) {
         return orcamentos.stream()
                 .map(orcamento -> consumo(orcamento, gastoPorCategoria.getOrDefault(orcamento.getCategoria().getId(), BigDecimal.ZERO), diasDecorridos, diasNoMes))
-                .sorted(Comparator.comparing(ConsumoOrcamentoDTO::consumo, Comparator.reverseOrder())
+                .sorted(Comparator.comparing(ConsumoOrcamentoResponseDTO::consumo, Comparator.reverseOrder())
                         .thenComparing(item -> item.orcamento().categoria().nome(), TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private ConsumoOrcamentoDTO consumo(Orcamento orcamento, BigDecimal gastoNoMes, int diasDecorridos, int diasNoMes) {
+    private ConsumoOrcamentoResponseDTO consumo(Orcamento orcamento, BigDecimal gastoNoMes, int diasDecorridos, int diasNoMes) {
         var limite = orcamento.getLimiteMensal();
         var gasto = ValorUtil.dinheiro(gastoNoMes);
 
-        return new ConsumoOrcamentoDTO(
+        return new ConsumoOrcamentoResponseDTO(
                 orcamentoMapper.toDTO(orcamento),
                 gasto,
                 limite.subtract(gasto),
@@ -171,7 +171,7 @@ public class OrcamentoService {
                 situacao(gasto, limite));
     }
 
-    private List<GastoCategoriaDTO> foraDoOrcamento(List<GastoCategoriaProjecao> gastos, List<Orcamento> orcamentos) {
+    private List<GastoCategoriaResponseDTO> foraDoOrcamento(List<GastoCategoriaProjecao> gastos, List<Orcamento> orcamentos) {
         var orcadas = orcamentos.stream()
                 .map(orcamento -> orcamento.getCategoria().getId())
                 .collect(Collectors.toSet());
@@ -191,8 +191,8 @@ public class OrcamentoService {
                 .toList();
     }
 
-    private GastoCategoriaDTO gastoDaCategoria(GastoCategoriaProjecao gasto, BigDecimal totalDoMes) {
-        return new GastoCategoriaDTO(
+    private GastoCategoriaResponseDTO gastoDaCategoria(GastoCategoriaProjecao gasto, BigDecimal totalDoMes) {
+        return new GastoCategoriaResponseDTO(
                 categoriaMapper.toDTO(gasto.categoria()),
                 ValorUtil.dinheiro(gasto.valor()),
                 ValorUtil.fracao(gasto.valor(), totalDoMes));

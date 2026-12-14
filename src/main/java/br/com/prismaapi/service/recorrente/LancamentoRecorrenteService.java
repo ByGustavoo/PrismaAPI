@@ -12,6 +12,7 @@ import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.model.mapper.lancamento.LancamentoMapper;
+import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.util.SaldoUtil;
@@ -34,6 +35,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class LancamentoRecorrenteService {
 
+    private final ContaRepository contaRepository;
     private final LancamentoMapper lancamentoMapper;
     private final RecorrenteRepository recorrenteRepository;
     private final LancamentoRepository lancamentoRepository;
@@ -42,6 +44,8 @@ public class LancamentoRecorrenteService {
     @LimparCachesDeLancamento(condition = "#result > 0")
     public int lancarVencidas() {
         log.info("Lançando as recorrentes que venceram...");
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
 
         var vencidas = recorrenteRepository.buscarComOrigemECategoria()

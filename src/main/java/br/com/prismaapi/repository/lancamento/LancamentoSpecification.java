@@ -1,6 +1,6 @@
 package br.com.prismaapi.repository.lancamento;
 
-import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoRequestDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.conta.Conta;
@@ -23,7 +23,7 @@ public final class LancamentoSpecification {
     private LancamentoSpecification() {
     }
 
-    public static Specification<Lancamento> filtrar(FiltroLancamentoDTO filtro) {
+    public static Specification<Lancamento> filtrar(FiltroLancamentoRequestDTO filtro) {
         return (root, query, builder) -> {
             var predicados = new ArrayList<Predicate>();
 
@@ -39,7 +39,7 @@ public final class LancamentoSpecification {
         };
     }
 
-    private static void filtrarPorTipoESituacao(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+    private static void filtrarPorTipoESituacao(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoRequestDTO filtro, List<Predicate> predicados) {
         if (filtro.tipo() != null) {
             predicados.add(builder.equal(root.get("tipo"), filtro.tipo()));
         }
@@ -49,7 +49,7 @@ public final class LancamentoSpecification {
         }
     }
 
-    private static void filtrarPorPeriodo(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+    private static void filtrarPorPeriodo(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoRequestDTO filtro, List<Predicate> predicados) {
         if (filtro.dataInicial() != null) {
             predicados.add(builder.greaterThanOrEqualTo(root.<LocalDate>get("data"), filtro.dataInicial()));
         }
@@ -59,7 +59,7 @@ public final class LancamentoSpecification {
         }
     }
 
-    private static void filtrarPorCategoriaEOrigem(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoDTO filtro, List<Predicate> predicados) {
+    private static void filtrarPorCategoriaEOrigem(Root<Lancamento> root, CriteriaBuilder builder, FiltroLancamentoRequestDTO filtro, List<Predicate> predicados) {
         if (filtro.idCategoria() != null) {
             predicados.add(builder.equal(root.get("categoria").get("id"), filtro.idCategoria()));
         }

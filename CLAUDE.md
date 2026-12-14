@@ -18,13 +18,13 @@ Backend / API — release: branch + Pull Request (`origin`: `ByGustavoo/PrismaAP
 - Java 25 (toolchain declarada em `build.gradle.kts`)
 - Spring Boot 4.1.1, Gradle com Kotlin DSL
 - PostgreSQL + Flyway (`spring-boot-starter-flyway`, `flyway-database-postgresql`)
-- Spring Data JPA, Spring Validation, Spring Web MVC, Jackson 3 (`tools.jackson`)
+- Spring Data JPA, Spring Web MVC, Jackson 3 (`tools.jackson`)
 - MapStruct 1.6.3 + Lombok (com `lombok-mapstruct-binding`)
 - Log4j2 — Logback e `spring-boot-starter-logging` são **excluídos** em
   `configurations.configureEach`; não reintroduza dependências que os tragam de volta
 - Springdoc OpenAPI 3.1.0 (Swagger UI)
 - JUnit 5 + `spring-boot-starter-test` e os starters de teste por módulo do Spring Boot 4
-  (`flyway-test`, `webmvc-test`, `data-jpa-test`, `validation-test`); cobertura via JaCoCo
+  (`flyway-test`, `webmvc-test`, `data-jpa-test`); cobertura via JaCoCo
 - Docker (build em dois estágios) e GitHub Actions (build no PR; imagem, tag e Release no merge para `main`)
 
 ## Estrutura
@@ -38,7 +38,8 @@ src/main/java/br/com/prismaapi/
   enums/           enums do domínio, só com as constantes (sem `descricao`, que nenhum código lia);
                    campo só quando é usado, como `prioridade` em SeveridadeAviso e o rótulo de MesDoAno
   exceptions/      uma RuntimeException por falha de negócio, dto/ e handler/GlobalExceptionHandler
-  model/dto/       DTOs de entrada e saída, e projeções por recurso
+  model/dto/       DTOs de entrada (`<Nome>RequestDTO`) e saída (`<Nome>ResponseDTO`), e projeções por
+                   recurso; registro que só circula entre services não leva o sufixo DTO
   model/entity/    entidades JPA
   model/mapper/    mappers MapStruct; texto/TextoMapper expõe o textoOuNulo como @Named("textoOuNulo"),
                    e é por ele que campo de texto opcional em branco vira null. Entidade montada a partir
@@ -49,8 +50,7 @@ src/main/java/br/com/prismaapi/
   service/         regras de negócio e cálculos (faturas, saldo, previsão, dashboard, relatórios, avisos);
                    cada método faz uma coisa, e o público só encadeia passos com nome
   util/            ValorUtil (dinheiro, fracao, somar, somarEmReais, zeroSeNulo), TextoUtil (textoOuNulo,
-                   normalizar, ORDEM_ALFABETICA e PT_BR), PeriodoUtil (validar: início depois do fim
-                   responde 400) e SaldoUtil (movimentar o saldo da conta e o do vale): helper que mais de
+                   normalizar, ORDEM_ALFABETICA e PT_BR) e SaldoUtil (movimentar o saldo da conta e o do vale): helper que mais de
                    um service usa mora aqui, não copiado
 src/main/resources/
   application.yaml config base + perfis dev, prod e test
@@ -72,9 +72,9 @@ src/test/resources/
   db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
-São 16 recursos sob `/v1`, com 64 endpoints no total: `avisos`, `cartoes`, `categorias`,
+São 17 recursos sob `/v1`, com 65 endpoints no total: `avisos`, `cartoes`, `categorias`,
 `compras-parceladas`, `contas`, `dashboard`, `faturas`, `investimentos`,
-`lancamentos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `sistema` e `telas`. O
+`lancamentos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
 esquema tem 16 tabelas, todas em `prisma`.
 
 ## Comandos
@@ -106,7 +106,7 @@ relatório HTML em `build/reports/jacoco`.
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
   produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas (a próxima é a `V1.3`), e a carga que depende dela vem num arquivo novo
+  arquivo das duas pastas (a última é a `V1.3`, da tela `SIMULACAO_COMPRA`), e a carga que depende dela vem num arquivo novo
   depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
   `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
   fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
@@ -175,17 +175,40 @@ relatório HTML em `build/reports/jacoco`.
   aqui, muda no `src/api/rotasApi.ts` de lá no mesmo trabalho
 - Métodos de controller e de `*Docs` levam o nome da ação, não do verbo HTTP: `listarCartoes`,
   `buscarFatura`, `salvarCartao`, `atualizarCartao`, `deletarCartao`
+- **Tudo o que entra na API é `<Nome>RequestDTO` e tudo o que sai é `<Nome>ResponseDTO`**, inclusive os
+  DTOs aninhados na resposta. O corpo de cadastro leva o nome do recurso (`ContaRequestDTO`, sem
+  "Salvar"), o de edição com campos próprios leva `Atualizar` (`AtualizarMetaRequestDTO`) e o filtro de
+  listagem leva `Filtro` (`FiltroLancamentoRequestDTO`). O mesmo DTO não serve de entrada e de saída:
+  `PreferenciasAvisos` e `TelasOcultas` têm um de cada
+- **A API não valida campo nem filtro: quem garante é o PrismaWeb** (decisão do usuário, PRM-71). Não há
+  Bean Validation (`@Valid`, `@NotNull`, `@Size`; o starter saiu do `build.gradle.kts`), nem conferência
+  de nulo, formato, tamanho, faixa ou período invertido no service. Campo obrigatório chega preenchido
+  porque o formulário de lá não envia sem ele. Aqui ficam só as regras de negócio, que dependem do que
+  está gravado ou da relação entre os dados (saldo do resgate, data futura concluída, categoria do lado
+  errado, conta de destino igual à origem). Não reintroduza validação de campo: campo novo leva a regra em
+  `utils/validacao.ts` e no formulário do PrismaWeb, no mesmo trabalho.
+  **A rede de segurança é o banco**: os `NOT NULL` e `CHECK` continuam e recusam o dado torto com `409`
+  ("Conflito de Dados!"); o que quebra antes de chegar a ele sai como `500`. Por isso coluna nova continua
+  levando a sua restrição. O banco não cobre o ano acima de 2100, o limite de 500 caracteres das
+  observações nem a terceira casa decimal, que ele arredonda
+- **Controller não recebe lista de parâmetros soltos.** Dois ou mais query params viram um
+  `RequestDTO`, anotado com `@ParameterObject` no `*Docs` (o Swagger continua mostrando um por um), e o
+  service recebe o mesmo DTO. Id no caminho e um único query param (`tipo`, `mes`, `meses`) continuam
+  soltos. A descrição e o `@DateTimeFormat` vão no componente do record, e o valor padrão, no construtor
+  compacto dele. Valor em formato inválido chega como `MethodArgumentNotValidException` com
+  `isBindingFailure`, e o handler responde o mesmo "Parâmetros Inválidos!" do `@RequestParam`
 - Mapeamento entidade ↔ DTO com MapStruct, não manualmente. Um método de um argumento que devolve o
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
 - Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
-- **Resposta de erro não vaza detalhe interno.** `detail` é a frase para o toast; `errors` só
-  existe na validação de campo, com uma mensagem por campo (a de ausência vence quando o campo
-  quebra mais de uma regra). Nas falhas técnicas o `GlobalExceptionHandler` loga a exceção e
+- **O `collection.json` cobre os 65 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
+  confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
+  novo entram nele no mesmo trabalho
+- **Corpo que não é JSON responde `415`**, pelo `HttpMediaTypeNotSupportedException` do handler
+- **Resposta de erro não vaza detalhe interno.** `detail` é a frase para o toast. Nas falhas técnicas o `GlobalExceptionHandler` loga a exceção e
   responde uma frase fixa — nunca texto de exceção, SQL ou assinatura de método
 - **Texto de corpo JSON chega sem espaço nas pontas.** O `JacksonConfig` troca o desserializador de
-  `String` por um que aplica `strip()`: nenhuma validação nem regra de negócio precisa aparar o
-  valor, e `"   "` num campo `@NotBlank` vira `""` antes de ser validado
+  `String` por um que aplica `strip()`: nenhuma regra de negócio precisa aparar o valor
 - **Data de corpo JSON é estrita.** O `JacksonConfig` troca o desserializador de `LocalDate` por um
   `uuuu-MM-dd` com `ResolverStyle.STRICT`: `2026-02-30` responde `400`, em vez de ser gravada como
   `2026-02-28`. Query params já são estritos pelo `@DateTimeFormat` do Spring
@@ -221,6 +244,18 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `PENDENTE` e `AGENDADO` não mexem, qualquer que seja a data, e lançamento em cartão só mexe em conta
   quando a fatura dele é paga (abaixo). Como `PAGO` não aceita data futura, nenhum lançamento comum
   precisa de tarefa agendada; a única é a das recorrentes que lançam sozinhas (abaixo).
+- **Toda gravação que mexe em dinheiro começa por `contaRepository.travarSaldos()`**, um
+  `pg_advisory_xact_lock` que o PostgreSQL solta no fim da transação. O saldo é lido, somado em Java e
+  gravado, então duas gravações no mesmo instante partiam do mesmo número e uma apagava a outra: 20
+  despesas de R$ 10 em paralelo baixavam R$ 40. A trava precisa ser a primeira instrução do método,
+  antes de qualquer leitura, porque entidade já carregada não é relida depois da espera. Ela é uma só
+  para o sistema, e não por linha: travar conta por conta exigiria recarregar entidades e ordenar as
+  contas para uma transferência não travar a outra, e num app de uso pessoal a fila não se nota. Valem
+  lançamento, pagamento de parcela e de fatura, investimento, recorrente que lança, e a edição e a
+  exclusão de conta, cartão e compra parcelada. Service novo que mude `contas.saldo`, `cartoes.saldo` ou
+  a posição de um investimento chama a trava também.
+- **Data de lançamento e primeiro mês de compra vão até 2100**, limite garantido pelo PrismaWeb (`DATA_MAXIMA`). Um mês
+  depois de 9999 não cabe em `yyyy-MM`, e uma única compra assim derrubava `GET /faturas` com `500`.
 - **Pagar parcela ou fatura debita a conta de pagamento do cartão** (`cartoes.id_conta`, que no crédito
   é opcional e no débito continua sendo a conta que ele movimenta). Sem ela o pagamento responde `409`
   (`CartaoSemContaDePagamentoException`). São dois caminhos, porque todo cálculo de saldo parte de que
@@ -229,7 +264,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
     uma despesa `PAGO` na conta, com o valor da parcela, a categoria da compra (`Outras despesas` quando
     ela não tem) e a descrição seguida de `(n/total)`, ligada à linha de `parcelas_pagas` por
     `lancamentos.id_parcela_paga`. É ela que entra em despesas, gráficos e orçamento, na data do
-    pagamento. `LancamentoDTO.parcela` identifica esse lançamento, e `PUT` e `DELETE` nele respondem
+    pagamento. `LancamentoResponseDTO.parcela` identifica esse lançamento, e `PUT` e `DELETE` nele respondem
     `409`: desfazer é pelo pagamento, que apaga a despesa e devolve o saldo. A previsão tira esses
     lançamentos da média de despesa, porque as parcelas futuras já são projetadas à parte. Apagar a
     compra, ou reduzir as parcelas dela, só solta o vínculo (`ON DELETE SET NULL`): a despesa fica como
@@ -272,8 +307,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   data dela baixava o saldo projetado duas vezes.
 - **As faturas são montadas a partir de um mês** (`FaturaService.montarFaturas`, parâmetro `desde`). Só
   `GET /faturas` monta o histórico inteiro, porque devolve todas. Ela aceita o recorte opcional
-  `dataInicial`/`dataFinal` (`yyyy-MM`, inclusivos, pelo `mes` da fatura; início depois do fim responde
-  `400`), que o PrismaWeb manda em Cartões e Faturas para encolher a resposta. O recorte filtra depois
+  `dataInicial`/`dataFinal` (`yyyy-MM`, inclusivos, pelo `mes` da fatura), que o PrismaWeb manda em Cartões e Faturas para encolher a resposta. O recorte filtra depois
   da montagem, então situação e `totalAnterior` continuam calculados sobre o histórico inteiro. O
   detalhe e o pagamento montam o mês
   pedido e o anterior, por causa do `totalAnterior` (o total da fatura anterior existente), e voltam ao
@@ -282,7 +316,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   nenhum dos dois. O card do dashboard sai da mesma montagem (`FaturaMapper.toResumoDTO`), sem
   consulta por cartão. Pagar a fatura carrega "Outras despesas" uma vez só, e desfazer apaga os
   pagamentos de parcela e os lançamentos deles em lote.
-- `VariacaoDTO.entre` devolve sempre a `diferenca` em reais e omite o `percentual` (`NON_NULL`) quando
+- `VariacaoResponseDTO.entre` devolve sempre a `diferenca` em reais e omite o `percentual` (`NON_NULL`) quando
   a janela anterior é zero ou quando ele passaria de 999% — com R$ 2,74 de receita na janela anterior,
   o relatório de produção mostrava "+175257,3%", e com a base zero a variação saía "estável", como se
   nada tivesse mudado. Sem percentual, a tendência vem do sinal da diferença, e o PrismaWeb mostra a
@@ -337,12 +371,12 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   lado vazio só nesse caso. No `agruparMovimentosDoTotalPorDia`, a transferência que sai e a que entra
   no total ligam a conta de destino por `LEFT JOIN` e aceitam o lado vazio (`destino IS NULL`,
   `conta IS NULL`), que é o lado do investimento, e a previsão já conta como aporte a transferência que sai do
-  total sem destino. `LancamentoDTO.investimento` identifica esse lançamento, o nome do investimento vai
+  total sem destino. `LancamentoResponseDTO.investimento` identifica esse lançamento, o nome do investimento vai
   em `nomeOrigem` ou `nomeContaDestino`, e `PUT` e `DELETE` nele respondem `409`. Excluir o investimento
   apaga essas transferências e devolve o saldo das contas antes de apagar as movimentações.
 - `investimentos.reserva_emergencia` marca o investimento como parte da reserva de emergência, em qualquer
-  classe: a reserva é finalidade, não produto. `CarteiraDTO.reserva` soma os marcados.
-- `DashboardDTO.patrimonio` é o saldo do total no corte mais a carteira no mesmo mês
+  classe: a reserva é finalidade, não produto. `CarteiraResponseDTO.reserva` soma os marcados.
+- `DashboardResponseDTO.patrimonio` é o saldo do total no corte mais a carteira no mesmo mês
   (`InvestimentoService.evolucaoNosMeses`), com variação contra o corte anterior. `totalInvestido` e
   `variacaoInvestimentos` saem do mesmo ponto da carteira: o valor no corte e a rentabilidade dele contra
   o aportado até ali. Liam a carteira de hoje, e num mês passado o card de investimentos mostrava o valor
@@ -365,8 +399,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - **Preferências e leituras dos avisos**. `preferencias_avisos` tem uma linha só, criada pela
   migração, com a antecedência (3, 7, 15 ou 30 dias, usada por faturas, lançamentos e recorrentes), o
   percentual do limite do cartão (70, 80 ou 90) e os lembretes de investimento (15, 30 ou 60 dias) e de
-  meta (7, 15 ou 30 dias); os `CHECK` repetem as opções, e o `PreferenciasAvisosService` recusa outro
-  valor com `400` antes de chegar a eles, com uma mensagem por lembrete. Os dois lembretes já aceitaram
+  meta (7, 15 ou 30 dias); os `CHECK` guardam as opções, e o PrismaWeb só oferece elas. Os dois lembretes já aceitaram
   15, 30, 60 ou 90: o usuário achou 90 dias longo demais e quis a semana nas metas, e quem tinha um
   prazo que saiu foi levado ao maior que continua valendo (60 e 30). Os tipos desligados ficam em `tipos_aviso_desligados` (`@ElementCollection`) e
   não são nem calculados. `leituras_avisos` guarda, por id de aviso, a assinatura da situação lida —
@@ -382,19 +415,39 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   `leituras_avisos` (uma consulta) a cada `GET` e não tem cache próprio. Por isso ler, adiar e devolver
   aos novos não limpam cache nenhum: marcar como lido não recalcula os avisos, nem obriga o próximo
   `GET` a recalculá-los. Quem muda os dados dos avisos continua limpando `avisos`.
-- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`DespesasLancadasPorMes`, em
+- **"Esta recorrente já foi lançada no mês?" tem uma regra só** (`RecorrentesLancadasPorMes`, em
   `model/dto/recorrente`), usada pelo aviso de recorrente e pela previsão: conta o lançamento ligado à
   recorrente e, entre os lançamentos sem recorrente, a mesma descrição normalizada. O lançador automático
   tem regra própria (mesma origem e tipo, janela de três dias para semanal e quinzenal).
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
-  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quatorze opções do enum
+  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quinze opções do enum
   `Tela` — Dashboard e Configurações não entram, porque nunca ficam ocultos. O `PUT` substitui a lista
   inteira (repetidas contam uma vez) e o `GET` devolve na ordem do enum, que é a ordem do menu; o cache é
   `telas-ocultas`. É só preferência de navegação: o servidor não esconde nada por causa dela. Quem tira
   do sino o aviso que leva a uma tela oculta é o frontend, pela `rota` do aviso — o `AvisoService` e o
   cache `avisos` não dependem das telas ocultas.
+- **Na previsão, tudo o que é do cartão de crédito sai do saldo no vencimento da fatura**
+  (`FaturaService.vencimentoDaCompra`). Até a PRM-71, a despesa lançada direto no crédito não saía em
+  lugar nenhum: ela nasce `PAGO`, não debita a conta e não é parcela, então uma compra fora do comum não
+  aparecia na previsão até a fatura ser paga. O `PrevisaoCartaoService` monta `comprasCartao` com duas
+  partes: as compras já feitas ou agendadas com a fatura em aberto (fatura `VENCIDA` fica de fora, porque
+  o app a trata como paga) e o gasto variável esperado, dia a dia, pela média de cada cartão ativo. Somar só
+  as faturas em aberto seria errado: a média do mês seguinte já conta as compras no cartão, e a previsão
+  ficaria uma fatura inteira abaixo do real. Por isso `variavel` traz só o gasto das contas, e os dois somados
+  nunca passam da média menos as recorrentes. A recorrente no crédito segue a mesma regra de data. O
+  `SaldoService` (dashboard e relatórios) não mudou: depois de hoje, ele ainda desconta a compra na data dela.
+- **O resto do mês soma as receitas recorrentes que ainda vão cair** e não têm lançamento no mês. Nos meses
+  cheios a receita continua vindo só da média, para o salário não contar duas vezes.
+- **`GET /v1/simulacoes/compra` simula uma compra sobre a previsão, sem gravar nada**
+  (`SimulacaoCompraService`). À vista o valor sai hoje; no cartão, cada parcela sai no vencimento da fatura
+  em que cai (`FaturaService.parcelasDaCompra`, a mesma conta do cadastro: simular e depois cadastrar dá o
+  mesmo saldo, no centavo). `NAO_CABE` é mês negativo ou limite estourado, `APERTADO` é mês abaixo de
+  `saldoMinimo`. `valorMaximo` é a maior compra que ainda seria `CABE`, e `cabeAPartirDe`, o primeiro dos seis
+  meses seguintes em que ela caberia. Sem `valorAVista`, a conta é a de uma compra de valor zero, e o
+  PrismaWeb a usa para mostrar quanto cabe antes de haver um preço. O horizonte da previsão foi a 36 meses para caber 24 parcelas mais
+  essa espera. A resposta usa o cache `previsao`, então tudo que limpa a previsão limpa a simulação.
 - `PrevisaoService` projeta o resto do mês corrente e os meses cheios a partir das médias dos três meses
   fechados, contando recorrentes para trás e para frente de `proximoVencimento`
   (`Frequencia.ocorrenciaAnterior`).
@@ -405,10 +458,10 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - **`GET /v1/lancamentos` é paginado** (pedido do usuário para o PrismaWeb carregar 25 por vez): recebe
   `pagina` (a partir de 0, padrão 0), `tamanho` (1 a 100, padrão 25), `ordenacao` (`OrdenacaoLancamento`:
   `DATA`, `DESCRICAO`, `VALOR`; padrão `DATA`) e `direcao` (`DirecaoOrdenacao`, padrão `DESC`), além dos
-  filtros, todos no `FiltroLancamentoDTO`, que é também a chave do cache `lancamentos`. Devolve
-  `PaginaLancamentosDTO` (`itens`, `pagina`, `tamanho`, `quantidadeTotal`, `quantidadePaginas` e
-  `resultado`, receitas menos despesas do filtro inteiro, sem transferências). Página negativa ou tamanho
-  fora da faixa responde `400` (`RequisicaoInvalidaException`). Empates de descrição e valor seguem do
+  filtros, todos no `FiltroLancamentoRequestDTO`, que é também a chave do cache `lancamentos`. Devolve
+  `PaginaLancamentosResponseDTO` (`itens`, `pagina`, `tamanho`, `quantidadeTotal`, `quantidadePaginas` e
+  `resultado`, receitas menos despesas do filtro inteiro, sem transferências). A faixa do tamanho
+  é garantida pelo PrismaWeb. Empates de descrição e valor seguem do
   mais recente para o mais antigo, e o `id` fecha a ordem, para uma página não repetir item da outra.
   É a única listagem paginada, com DTO próprio, e não um `Page<T>` genérico.
 - **O resultado do filtro sai de um fragmento de repositório** (`LancamentoRepositoryCustom` e
@@ -429,7 +482,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   receita só entra em conta ou em cartão de vale (`OrigemDeReceitaInvalidaException`, `422`). O resumo
   devolve `custoMensal` e `custoAnual` só das despesas e `receitaMensal` das receitas;
   `vencendoEmBreve`, o aviso `RECORRENTE_VENCENDO` e a previsão olham só despesas — a previsão projeta a
-  receita pela média dos meses fechados, e somar as recorrentes contaria o salário duas vezes.
+  receita dos meses cheios pela média dos fechados, e somar as recorrentes contaria o salário duas vezes.
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.
@@ -444,14 +497,14 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   contrato com o PrismaWeb não mudou.
 - **Recorrente que lança sozinha** (`lancarAutomaticamente`). Ligada e ativa, ela vira uma receita ou
   despesa `PAGO` de verdade em cada data, na conta ou no cartão dela, com a categoria e o valor da
-  recorrente e `lancamentos.id_recorrente` apontando para ela (`LancamentoDTO.recorrente`, com `id` e
-  `frequencia`, e `ItemFaturaDTO.idRecorrente`). Quem lança é o `LancamentoRecorrenteService`: o
+  recorrente e `lancamentos.id_recorrente` apontando para ela (`LancamentoResponseDTO.recorrente`, com `id` e
+  `frequencia`, e `ItemFaturaResponseDTO.idRecorrente`). Quem lança é o `LancamentoRecorrenteService`: o
   `LancamentoRecorrenteAgendador` o chama às 00:01 e ao subir a aplicação (fora do perfil `test`, para a
   suíte não gravar fora da transação), e salvar ou editar a recorrente o chama na hora, para a data de
   hoje entrar sem esperar a madrugada. No cartão de crédito a despesa entra na fatura pelo mesmo caminho
   de qualquer compra no cartão, sem regra nova; no cartão de débito ela sai da conta dele; em conta, o
   saldo muda na hora; no vale, muda o saldo do vale. A recorrente pausada não lança, e ligar a opção
-  exige categoria (`CategoriaObrigatoriaException`, `422`, e o `CHECK`
+  exige categoria (no formulário do PrismaWeb e no `CHECK`
   `recorrentes_lancamento_automatico_categoria_check`), porque todo lançamento tem categoria. Depois de
   lançar, o banco guarda em `proximo_vencimento` a data seguinte à última lançada, e é isso que impede
   lançar duas vezes. Ao ligar ou retomar, a data é avançada até hoje antes de lançar: data que já passou
@@ -461,9 +514,9 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   se exclui como qualquer outro (um aumento de preço num mês só se corrige nele), e excluir a
   recorrente mantém os lançamentos (`ON DELETE SET NULL`). A recorrente que lança sozinha não gera o
   aviso, porque não há nada a lançar à mão, e o aviso e a previsão reconhecem o lançamento pelo vínculo
-  antes de comparar a descrição. `OrigemDTO.tipoCartao` existe para o formulário saber quando a origem é
+  antes de comparar a descrição. `OrigemResponseDTO.tipoCartao` existe para o formulário saber quando a origem é
   cartão de crédito ou vale.
-- **`SalvarLancamentoDTO.repeticao` transforma o lançamento no primeiro de uma série.** Com uma
+- **`LancamentoRequestDTO.repeticao` transforma o lançamento no primeiro de uma série.** Com uma
   `Frequencia`, o `LancamentoService` grava o lançamento e chama `RecorrenteService.repetir`, que cria a
   recorrente ativa e automática com os dados dele, a próxima data a partir da do lançamento (avançada
   até hoje) e liga os dois. Vale ao criar e ao editar um lançamento solto; num lançamento que já tem
@@ -476,7 +529,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - **No mês corrente, fatura do mês paga cede o card à seguinte.** `faturaEmDestaque` monta as faturas
   que fecham no mês; se o recorte é o mês de hoje e todas estão `PAGA` (ou não há nenhuma), devolve as
   do mês seguinte. Fatura aberta quitada ("Paga até agora") não cede, porque ainda recebe compras, e
-  mês passado nunca avança. `FaturaDTO.mes` diz de qual fatura se trata, para o card trocar o rótulo.
+  mês passado nunca avança. `FaturaResponseDTO.mes` diz de qual fatura se trata, para o card trocar o rótulo.
 - `GET /v1/sistema/versao` lê o `BuildProperties` gerado pelo `buildInfo()` do `build.gradle.kts`, que
   grava `build.time` já truncado em segundos e um `build.data` extra, a mesma data em
   `dd/MM/uuuu - HH:mm:ss`. O `banner.txt` mostra essas duas linhas no start porque o

@@ -1,8 +1,8 @@
 package br.com.prismaapi.controller.recorrente;
 
-import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
-import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesDTO;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesResponseDTO;
 import br.com.prismaapi.service.recorrente.RecorrenteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,18 +20,18 @@ public class RecorrenteController implements RecorrenteDocs {
     private final RecorrenteService recorrenteService;
 
     @Override
-    public ResponseEntity<ResumoRecorrentesDTO> listarRecorrentes() {
+    public ResponseEntity<ResumoRecorrentesResponseDTO> listarRecorrentes() {
         return ResponseEntity.ok(recorrenteService.resumir());
     }
 
     @Override
-    public ResponseEntity<RecorrenteDTO> salvarRecorrente(SalvarRecorrenteDTO salvarRecorrenteDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(recorrenteService.salvar(salvarRecorrenteDTO));
+    public ResponseEntity<RecorrenteResponseDTO> salvarRecorrente(RecorrenteRequestDTO recorrenteRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(recorrenteService.salvar(recorrenteRequestDTO));
     }
 
     @Override
-    public ResponseEntity<RecorrenteDTO> atualizarRecorrente(UUID id, SalvarRecorrenteDTO salvarRecorrenteDTO) {
-        return ResponseEntity.ok(recorrenteService.atualizar(id, salvarRecorrenteDTO));
+    public ResponseEntity<RecorrenteResponseDTO> atualizarRecorrente(UUID id, RecorrenteRequestDTO recorrenteRequestDTO) {
+        return ResponseEntity.ok(recorrenteService.atualizar(id, recorrenteRequestDTO));
     }
 
     @Override

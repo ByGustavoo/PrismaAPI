@@ -7,8 +7,8 @@ import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.OrdenacaoLancamento;
 import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.TipoLancamento;
-import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoDTO;
-import br.com.prismaapi.model.dto.lancamento.SalvarLancamentoDTO;
+import br.com.prismaapi.model.dto.lancamento.FiltroLancamentoRequestDTO;
+import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
@@ -37,7 +37,7 @@ class LancamentoServiceTest extends AbstractTest {
 
     @Test
     void listarTest() {
-        var filtroLancamentoDTO = new FiltroLancamentoDTO(
+        var filtroLancamentoRequestDTO = new FiltroLancamentoRequestDTO(
                 TipoLancamento.DESPESA,
                 null,
                 LocalDate.now().minusMonths(1),
@@ -50,7 +50,7 @@ class LancamentoServiceTest extends AbstractTest {
                 OrdenacaoLancamento.VALOR,
                 DirecaoOrdenacao.ASC);
 
-        var lancamentos = Assertions.assertDoesNotThrow(() -> lancamentoService.listar(filtroLancamentoDTO));
+        var lancamentos = Assertions.assertDoesNotThrow(() -> lancamentoService.listar(filtroLancamentoRequestDTO));
         Assertions.assertNotNull(lancamentos);
     }
 
@@ -67,7 +67,7 @@ class LancamentoServiceTest extends AbstractTest {
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Alimentação")).getId();
         var idOrigem = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
 
-        var salvarLancamentoDTO = new SalvarLancamentoDTO(
+        var lancamentoRequestDTO = new LancamentoRequestDTO(
                 "Supermercado",
                 new BigDecimal("245.80"),
                 TipoLancamento.DESPESA,
@@ -80,7 +80,7 @@ class LancamentoServiceTest extends AbstractTest {
                 Frequencia.MENSAL,
                 "Compra do mês.");
 
-        var lancamento = Assertions.assertDoesNotThrow(() -> lancamentoService.salvar(salvarLancamentoDTO));
+        var lancamento = Assertions.assertDoesNotThrow(() -> lancamentoService.salvar(lancamentoRequestDTO));
         Assertions.assertNotNull(lancamento);
     }
 
@@ -90,7 +90,7 @@ class LancamentoServiceTest extends AbstractTest {
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Moradia")).getId();
         var idOrigem = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
 
-        var salvarLancamentoDTO = new SalvarLancamentoDTO(
+        var lancamentoRequestDTO = new LancamentoRequestDTO(
                 "Aluguel",
                 new BigDecimal("2350.00"),
                 TipoLancamento.DESPESA,
@@ -103,7 +103,7 @@ class LancamentoServiceTest extends AbstractTest {
                 null,
                 "Reajuste anual pelo IPCA.");
 
-        var lancamento = Assertions.assertDoesNotThrow(() -> lancamentoService.atualizar(idLancamento, salvarLancamentoDTO));
+        var lancamento = Assertions.assertDoesNotThrow(() -> lancamentoService.atualizar(idLancamento, lancamentoRequestDTO));
         Assertions.assertNotNull(lancamento);
     }
 

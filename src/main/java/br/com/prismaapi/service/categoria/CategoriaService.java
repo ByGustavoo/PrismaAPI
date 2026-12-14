@@ -4,7 +4,7 @@ import br.com.prismaapi.enums.TipoCategoria;
 import br.com.prismaapi.exceptions.CategoriaDeDespesaException;
 import br.com.prismaapi.exceptions.CategoriaDeReceitaException;
 import br.com.prismaapi.exceptions.CategoriaInexistenteException;
-import br.com.prismaapi.model.dto.categoria.CategoriaDTO;
+import br.com.prismaapi.model.dto.categoria.CategoriaResponseDTO;
 import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -30,13 +29,13 @@ public class CategoriaService {
 
     @Cacheable("categorias")
     @Transactional(readOnly = true)
-    public List<CategoriaDTO> listar(TipoCategoria tipo) {
+    public List<CategoriaResponseDTO> listar(TipoCategoria tipo) {
         log.info("Listando as categorias... - Tipo: {}", tipo);
         var categorias = tipo == null ? categoriaRepository.findAll() : categoriaRepository.findByTipo(tipo);
 
         return categorias.stream()
                 .map(categoriaMapper::toDTO)
-                .sorted(Comparator.comparing(CategoriaDTO::nome, TextoUtil.ORDEM_ALFABETICA))
+                .sorted(Comparator.comparing(CategoriaResponseDTO::nome, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
@@ -49,8 +48,7 @@ public class CategoriaService {
     }
 
     private Categoria buscar(UUID idCategoria) {
-        return Optional.ofNullable(idCategoria)
-                .flatMap(categoriaRepository::findById)
+        return categoriaRepository.findById(idCategoria)
                 .orElseThrow(() -> {
                     log.error("A categoria informada não existe!");
                     return new CategoriaInexistenteException("A categoria informada não existe!");

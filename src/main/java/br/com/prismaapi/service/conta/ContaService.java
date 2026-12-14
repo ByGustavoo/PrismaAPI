@@ -7,9 +7,9 @@ import br.com.prismaapi.exceptions.ContaComCartaoVinculadoException;
 import br.com.prismaapi.exceptions.ContaComHistoricoException;
 import br.com.prismaapi.exceptions.ContaDuplicadaException;
 import br.com.prismaapi.exceptions.ContaNaoEncontradaException;
-import br.com.prismaapi.model.dto.conta.ContaDTO;
-import br.com.prismaapi.model.dto.conta.OrigemDTO;
-import br.com.prismaapi.model.dto.conta.SalvarContaDTO;
+import br.com.prismaapi.model.dto.conta.ContaRequestDTO;
+import br.com.prismaapi.model.dto.conta.ContaResponseDTO;
+import br.com.prismaapi.model.dto.conta.OrigemResponseDTO;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.mapper.cartao.CartaoMapper;
 import br.com.prismaapi.model.mapper.conta.ContaMapper;
@@ -43,56 +43,58 @@ public class ContaService {
 
     @Cacheable("contas")
     @Transactional(readOnly = true)
-    public List<ContaDTO> listar() {
+    public List<ContaResponseDTO> listar() {
         log.info("Listando as contas...");
         return contaRepository.findAll()
                 .stream()
                 .map(contaMapper::toDTO)
-                .sorted(Comparator.comparing((ContaDTO conta) -> conta.situacao() != Situacao.ATIVO)
-                        .thenComparing(ContaDTO::nome, TextoUtil.ORDEM_ALFABETICA)
-                        .thenComparing(ContaDTO::instituicao, TextoUtil.ORDEM_ALFABETICA))
+                .sorted(Comparator.comparing((ContaResponseDTO conta) -> conta.situacao() != Situacao.ATIVO)
+                        .thenComparing(ContaResponseDTO::nome, TextoUtil.ORDEM_ALFABETICA)
+                        .thenComparing(ContaResponseDTO::instituicao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
     @Cacheable("contas")
     @Transactional(readOnly = true)
-    public List<OrigemDTO> listarOrigens() {
+    public List<OrigemResponseDTO> listarOrigens() {
         log.info("Listando as origens...");
         var contas = contaRepository.findBySituacao(Situacao.ATIVO)
                 .stream()
                 .map(contaMapper::toOrigemDTO)
-                .sorted(Comparator.comparing(OrigemDTO::nome, TextoUtil.ORDEM_ALFABETICA));
+                .sorted(Comparator.comparing(OrigemResponseDTO::nome, TextoUtil.ORDEM_ALFABETICA));
 
         var cartoes = cartaoRepository.findBySituacaoAndTipoNot(Situacao.ATIVO, TipoCartao.DEBITO)
                 .stream()
                 .map(cartaoMapper::toOrigemDTO)
-                .sorted(Comparator.comparing(OrigemDTO::nome, TextoUtil.ORDEM_ALFABETICA));
+                .sorted(Comparator.comparing(OrigemResponseDTO::nome, TextoUtil.ORDEM_ALFABETICA));
 
         return Stream.concat(contas, cartoes).toList();
     }
 
     @Transactional
     @LimparCachesDeConta
-    public ContaDTO salvar(SalvarContaDTO salvarContaDTO) {
-        log.info("Salvando a conta... - Nome: {} - Instituição: {}", salvarContaDTO.nome(), salvarContaDTO.instituicao());
-        validarDuplicidade(salvarContaDTO, null);
+    public ContaResponseDTO salvar(ContaRequestDTO contaRequestDTO) {
+        log.info("Salvando a conta... - Nome: {} - Instituição: {}", contaRequestDTO.nome(), contaRequestDTO.instituicao());
+        validarDuplicidade(contaRequestDTO, null);
 
-        var conta = contaMapper.toEntity(salvarContaDTO);
-        ajustarInclusaoNoTotal(conta, salvarContaDTO);
+        var conta = contaMapper.toEntity(contaRequestDTO);
+        ajustarInclusaoNoTotal(conta, contaRequestDTO);
 
         return contaMapper.toDTO(contaRepository.save(conta));
     }
 
     @Transactional
     @LimparCachesDeConta
-    public ContaDTO atualizar(UUID id, SalvarContaDTO salvarContaDTO) {
+    public ContaResponseDTO atualizar(UUID id, ContaRequestDTO contaRequestDTO) {
         log.info("Atualizando a conta... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var conta = buscar(id);
 
-        validarDuplicidade(salvarContaDTO, id);
+        validarDuplicidade(contaRequestDTO, id);
 
-        contaMapper.updateEntity(salvarContaDTO, conta);
-        ajustarInclusaoNoTotal(conta, salvarContaDTO);
+        contaMapper.updateEntity(contaRequestDTO, conta);
+        ajustarInclusaoNoTotal(conta, contaRequestDTO);
 
         return contaMapper.toDTO(conta);
     }
@@ -101,6 +103,8 @@ public class ContaService {
     @LimparCachesDeConta
     public void deletar(UUID id) {
         log.info("Deletando a conta... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var conta = buscar(id);
 
         validarHistorico(id);
@@ -117,9 +121,9 @@ public class ContaService {
                 });
     }
 
-    private void validarDuplicidade(SalvarContaDTO salvarContaDTO, UUID id) {
-        var nome = salvarContaDTO.nome();
-        var instituicao = salvarContaDTO.instituicao();
+    private void validarDuplicidade(ContaRequestDTO contaRequestDTO, UUID id) {
+        var nome = contaRequestDTO.nome();
+        var instituicao = contaRequestDTO.instituicao();
 
         var duplicada = id == null
                 ? contaRepository.existsByNomeIgnoreCaseAndInstituicaoIgnoreCase(nome, instituicao)
@@ -155,7 +159,7 @@ public class ContaService {
         }
     }
 
-    private void ajustarInclusaoNoTotal(Conta conta, SalvarContaDTO salvarContaDTO) {
-        conta.setIncluirNoTotal(salvarContaDTO.situacao() == Situacao.ATIVO && salvarContaDTO.incluirNoTotal());
+    private void ajustarInclusaoNoTotal(Conta conta, ContaRequestDTO contaRequestDTO) {
+        conta.setIncluirNoTotal(contaRequestDTO.situacao() == Situacao.ATIVO && contaRequestDTO.incluirNoTotal());
     }
 }

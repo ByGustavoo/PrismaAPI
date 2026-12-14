@@ -3,6 +3,7 @@ package br.com.prismaapi.service.fatura;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoCartao;
+import br.com.prismaapi.model.dto.fatura.FiltroFaturaRequestDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
@@ -35,7 +36,7 @@ class FaturaServiceTest extends AbstractTest {
 
     @Test
     void listarTest() {
-        var faturas = Assertions.assertDoesNotThrow(() -> faturaService.listar(null, YearMonth.now().minusMonths(1), YearMonth.now().plusMonths(1)));
+        var faturas = Assertions.assertDoesNotThrow(() -> faturaService.listar(new FiltroFaturaRequestDTO(null, YearMonth.now().minusMonths(1), YearMonth.now().plusMonths(1))));
         Assertions.assertNotNull(faturas);
     }
 
@@ -62,6 +63,23 @@ class FaturaServiceTest extends AbstractTest {
         faturaService.salvarPagamento(idFatura);
 
         Assertions.assertDoesNotThrow(() -> faturaService.deletarPagamento(idFatura));
+    }
+
+    @Test
+    void vencimentoDaCompraTest() {
+        var cartao = buscar(cartaoRepository, registro -> registro.getNome().equals("Aurora Platinum"));
+
+        Assertions.assertEquals(LocalDate.of(2027, 1, 10), faturaService.vencimentoDaCompra(cartao, LocalDate.of(2027, 1, 3)));
+        Assertions.assertEquals(LocalDate.of(2027, 2, 10), faturaService.vencimentoDaCompra(cartao, LocalDate.of(2027, 1, 4)));
+    }
+
+    @Test
+    void parcelasDaCompraTest() {
+        var cartao = buscar(cartaoRepository, registro -> registro.getNome().equals("Aurora Platinum"));
+
+        var parcelas = Assertions.assertDoesNotThrow(() -> faturaService.parcelasDaCompra(cartao, new BigDecimal("100.00"), (short) 3, LocalDate.of(2027, 1, 4)));
+        Assertions.assertEquals(LocalDate.of(2027, 2, 10), parcelas.firstKey());
+        Assertions.assertEquals(new BigDecimal("33.34"), parcelas.lastEntry().getValue());
     }
 
     @Test

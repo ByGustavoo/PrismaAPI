@@ -6,15 +6,14 @@ import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.TipoCategoria;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.exceptions.CategoriaObrigatoriaException;
 import br.com.prismaapi.exceptions.OrigemDeReceitaInvalidaException;
 import br.com.prismaapi.exceptions.OrigemInexistenteException;
 import br.com.prismaapi.exceptions.RecorrenteNaoEncontradaException;
 import br.com.prismaapi.model.dto.lancamento.OrigemLancamento;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
-import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
-import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesDTO;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
@@ -51,13 +50,13 @@ public class RecorrenteService {
 
     @Cacheable("recorrentes")
     @Transactional(readOnly = true)
-    public ResumoRecorrentesDTO resumir() {
+    public ResumoRecorrentesResponseDTO resumir() {
         log.info("Resumindo as recorrentes...");
         var hoje = LocalDate.now();
         var recorrentes = listarOrdenadas(hoje);
         var custoMensal = somarPorMes(recorrentes, TipoRecorrente.DESPESA);
 
-        return new ResumoRecorrentesDTO(
+        return new ResumoRecorrentesResponseDTO(
                 recorrentes,
                 custoMensal,
                 custoMensal.multiply(BigDecimal.valueOf(12)),
@@ -67,11 +66,13 @@ public class RecorrenteService {
 
     @Transactional
     @LimparCachesDeLancamento
-    public RecorrenteDTO salvar(SalvarRecorrenteDTO salvarRecorrenteDTO) {
-        log.info("Salvando a recorrente... - Descrição: {} - Tipo: {}", salvarRecorrenteDTO.descricao(), salvarRecorrenteDTO.tipo());
+    public RecorrenteResponseDTO salvar(RecorrenteRequestDTO recorrenteRequestDTO) {
+        log.info("Salvando a recorrente... - Descrição: {} - Tipo: {}", recorrenteRequestDTO.descricao(), recorrenteRequestDTO.tipo());
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
-        var diaVencimento = diaDoVencimento(null, salvarRecorrenteDTO.proximoVencimento());
-        var recorrente = recorrenteMapper.toEntity(salvarRecorrenteDTO, vinculos(salvarRecorrenteDTO), diaVencimento);
+        var diaVencimento = diaDoVencimento(null, recorrenteRequestDTO.proximoVencimento());
+        var recorrente = recorrenteMapper.toEntity(recorrenteRequestDTO, vinculos(recorrenteRequestDTO), diaVencimento);
 
         prepararLancamentoAutomatico(recorrente, hoje);
         recorrenteRepository.save(recorrente);
@@ -82,13 +83,15 @@ public class RecorrenteService {
 
     @Transactional
     @LimparCachesDeLancamento
-    public RecorrenteDTO atualizar(UUID id, SalvarRecorrenteDTO salvarRecorrenteDTO) {
+    public RecorrenteResponseDTO atualizar(UUID id, RecorrenteRequestDTO recorrenteRequestDTO) {
         log.info("Atualizando a recorrente... - ID: [{}]", id);
+        contaRepository.travarSaldos();
+
         var hoje = LocalDate.now();
         var recorrente = buscar(id);
-        var diaVencimento = diaDoVencimento(recorrente.getDiaVencimento(), salvarRecorrenteDTO.proximoVencimento());
+        var diaVencimento = diaDoVencimento(recorrente.getDiaVencimento(), recorrenteRequestDTO.proximoVencimento());
 
-        recorrenteMapper.updateEntity(salvarRecorrenteDTO, vinculos(salvarRecorrenteDTO), diaVencimento, recorrente);
+        recorrenteMapper.updateEntity(recorrenteRequestDTO, vinculos(recorrenteRequestDTO), diaVencimento, recorrente);
         prepararLancamentoAutomatico(recorrente, hoje);
         lancamentoRecorrenteService.lancar(recorrente, hoje);
 
@@ -124,23 +127,23 @@ public class RecorrenteService {
                 });
     }
 
-    private List<RecorrenteDTO> listarOrdenadas(LocalDate hoje) {
+    private List<RecorrenteResponseDTO> listarOrdenadas(LocalDate hoje) {
         return recorrenteRepository.buscarComOrigemECategoria()
                 .stream()
                 .map(recorrente -> toDTO(recorrente, hoje))
-                .sorted(Comparator.comparing((RecorrenteDTO recorrente) -> recorrente.situacao() != SituacaoRecorrente.ATIVO)
-                        .thenComparing(RecorrenteDTO::proximoVencimento)
-                        .thenComparing(RecorrenteDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
+                .sorted(Comparator.comparing((RecorrenteResponseDTO recorrente) -> recorrente.situacao() != SituacaoRecorrente.ATIVO)
+                        .thenComparing(RecorrenteResponseDTO::proximoVencimento)
+                        .thenComparing(RecorrenteResponseDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private RecorrenteDTO toDTO(Recorrente recorrente, LocalDate hoje) {
+    private RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate hoje) {
         return recorrenteMapper.toDTO(recorrente, vencimentoAPartirDe(recorrente, hoje));
     }
 
-    private VinculosLancamento vinculos(SalvarRecorrenteDTO salvarRecorrenteDTO) {
-        var origem = buscarOrigem(salvarRecorrenteDTO.idOrigem(), salvarRecorrenteDTO.tipo());
-        var categoria = salvarRecorrenteDTO.idCategoria() == null ? null : categoriaService.buscarDoTipo(salvarRecorrenteDTO.idCategoria(), TipoCategoria.valueOf(salvarRecorrenteDTO.tipo().name()));
+    private VinculosLancamento vinculos(RecorrenteRequestDTO recorrenteRequestDTO) {
+        var origem = buscarOrigem(recorrenteRequestDTO.idOrigem(), recorrenteRequestDTO.tipo());
+        var categoria = recorrenteRequestDTO.idCategoria() == null ? null : categoriaService.buscarDoTipo(recorrenteRequestDTO.idCategoria(), TipoCategoria.valueOf(recorrenteRequestDTO.tipo().name()));
 
         return VinculosLancamento.de(origem, categoria, null);
     }
@@ -169,11 +172,6 @@ public class RecorrenteService {
     }
 
     private void prepararLancamentoAutomatico(Recorrente recorrente, LocalDate hoje) {
-        if (Boolean.TRUE.equals(recorrente.getLancarAutomaticamente()) && recorrente.getCategoria() == null) {
-            log.error("Escolha a categoria para a recorrente ser lançada automaticamente!");
-            throw new CategoriaObrigatoriaException("Escolha a categoria para a recorrente ser lançada automaticamente!");
-        }
-
         if (lancamentoRecorrenteService.lancaSozinha(recorrente)) {
             recorrente.setProximoVencimento(vencimentoAPartirDe(recorrente, hoje));
         }
@@ -188,18 +186,18 @@ public class RecorrenteService {
         return mesmoDia ? diaAtual : (short) vencimento.getDayOfMonth();
     }
 
-    private List<RecorrenteDTO> vencendoEmBreve(List<RecorrenteDTO> recorrentes, LocalDate hoje) {
+    private List<RecorrenteResponseDTO> vencendoEmBreve(List<RecorrenteResponseDTO> recorrentes, LocalDate hoje) {
         return recorrentes.stream()
                 .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA))
                 .filter(recorrente -> !recorrente.proximoVencimento().isAfter(hoje.plusDays(7)))
                 .toList();
     }
 
-    private boolean ativa(RecorrenteDTO recorrente, TipoRecorrente tipo) {
+    private boolean ativa(RecorrenteResponseDTO recorrente, TipoRecorrente tipo) {
         return recorrente.tipo() == tipo && recorrente.situacao() == SituacaoRecorrente.ATIVO;
     }
 
-    private BigDecimal somarPorMes(List<RecorrenteDTO> recorrentes, TipoRecorrente tipo) {
+    private BigDecimal somarPorMes(List<RecorrenteResponseDTO> recorrentes, TipoRecorrente tipo) {
         return recorrentes.stream()
                 .filter(recorrente -> ativa(recorrente, tipo))
                 .map(this::valorPorMes)
@@ -207,7 +205,7 @@ public class RecorrenteService {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal valorPorMes(RecorrenteDTO recorrente) {
+    private BigDecimal valorPorMes(RecorrenteResponseDTO recorrente) {
         var valor = recorrente.valor();
 
         return switch (recorrente.frequencia()) {

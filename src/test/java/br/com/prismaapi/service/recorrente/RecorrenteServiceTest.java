@@ -4,7 +4,7 @@ import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
@@ -46,7 +46,7 @@ class RecorrenteServiceTest extends AbstractTest {
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Saúde")).getId();
         var idOrigem = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
 
-        var salvarRecorrenteDTO = new SalvarRecorrenteDTO(
+        var recorrenteRequestDTO = new RecorrenteRequestDTO(
                 TipoRecorrente.DESPESA,
                 "Seguro de vida",
                 new BigDecimal("89.90"),
@@ -58,7 +58,7 @@ class RecorrenteServiceTest extends AbstractTest {
                 true,
                 "Débito automático.");
 
-        var despesa = Assertions.assertDoesNotThrow(() -> recorrenteService.salvar(salvarRecorrenteDTO));
+        var despesa = Assertions.assertDoesNotThrow(() -> recorrenteService.salvar(recorrenteRequestDTO));
         Assertions.assertNotNull(despesa);
     }
 
@@ -68,7 +68,7 @@ class RecorrenteServiceTest extends AbstractTest {
         var idCategoria = buscar(categoriaRepository, categoria -> categoria.getNome().equals("Moradia")).getId();
         var idOrigem = buscar(contaRepository, conta -> conta.getNome().equals("Conta principal")).getId();
 
-        var salvarRecorrenteDTO = new SalvarRecorrenteDTO(
+        var recorrenteRequestDTO = new RecorrenteRequestDTO(
                 TipoRecorrente.DESPESA,
                 "Aluguel",
                 new BigDecimal("2350.00"),
@@ -80,7 +80,7 @@ class RecorrenteServiceTest extends AbstractTest {
                 false,
                 "Reajuste anual pelo IPCA.");
 
-        var despesa = Assertions.assertDoesNotThrow(() -> recorrenteService.atualizar(idRecorrente, salvarRecorrenteDTO));
+        var despesa = Assertions.assertDoesNotThrow(() -> recorrenteService.atualizar(idRecorrente, recorrenteRequestDTO));
         Assertions.assertNotNull(despesa);
     }
 

@@ -7,13 +7,14 @@ import br.com.prismaapi.enums.Tendencia;
 import br.com.prismaapi.exceptions.DataAnteriorAoPrimeiroPrecoException;
 import br.com.prismaapi.exceptions.MetaNaoEncontradaException;
 import br.com.prismaapi.exceptions.PrecoDuplicadoException;
-import br.com.prismaapi.model.dto.meta.AcompanhamentoMetaDTO;
-import br.com.prismaapi.model.dto.meta.AnaliseMetaDTO;
-import br.com.prismaapi.model.dto.meta.AtualizarMetaDTO;
-import br.com.prismaapi.model.dto.meta.MetaDTO;
-import br.com.prismaapi.model.dto.meta.ResumoMetasDTO;
-import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
-import br.com.prismaapi.model.dto.metapreco.SalvarMetaPrecoDTO;
+import br.com.prismaapi.model.dto.meta.AcompanhamentoMetaResponseDTO;
+import br.com.prismaapi.model.dto.meta.AnaliseMetaResponseDTO;
+import br.com.prismaapi.model.dto.meta.AtualizarMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.FiltroMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaResponseDTO;
+import br.com.prismaapi.model.dto.meta.ResumoMetasResponseDTO;
+import br.com.prismaapi.model.dto.metapreco.MetaPrecoRequestDTO;
 import br.com.prismaapi.model.entity.meta.Meta;
 import br.com.prismaapi.model.entity.metapreco.MetaPreco;
 import br.com.prismaapi.model.mapper.meta.MetaMapper;
@@ -55,9 +56,9 @@ public class MetaService {
 
     @Cacheable("metas")
     @Transactional(readOnly = true)
-    public ResumoMetasDTO listar(SituacaoMeta situacao, String busca) {
-        log.info("Listando as metas... - Situação: {} - Busca: {}", situacao, busca);
-        var metas = metaRepository.findAll(MetaSpecification.filtrar(situacao, busca));
+    public ResumoMetasResponseDTO listar(FiltroMetaRequestDTO filtro) {
+        log.info("Listando as metas... - Situação: {} - Busca: {}", filtro.situacao(), filtro.busca());
+        var metas = metaRepository.findAll(MetaSpecification.filtrar(filtro));
 
         if (metas.isEmpty()) return resumoVazio();
 
@@ -66,35 +67,35 @@ public class MetaService {
 
     @Transactional
     @LimparCachesDeMeta
-    public MetaDTO salvar(SalvarMetaDTO salvarMetaDTO) {
-        log.info("Salvando a meta... - Nome: {}", salvarMetaDTO.nome());
-        var meta = metaRepository.save(metaMapper.toEntity(salvarMetaDTO));
-        var primeiroPreco = metaPrecoMapper.toEntity(new SalvarMetaPrecoDTO(salvarMetaDTO.preco(), salvarMetaDTO.data(), null), meta);
+    public MetaResponseDTO salvar(MetaRequestDTO metaRequestDTO) {
+        log.info("Salvando a meta... - Nome: {}", metaRequestDTO.nome());
+        var meta = metaRepository.save(metaMapper.toEntity(metaRequestDTO));
+        var primeiroPreco = metaPrecoMapper.toEntity(new MetaPrecoRequestDTO(metaRequestDTO.preco(), metaRequestDTO.data(), null), meta);
 
         return toDTO(meta, List.of(metaPrecoRepository.save(primeiroPreco)));
     }
 
     @Transactional
     @LimparCachesDeMeta
-    public MetaDTO atualizar(UUID id, AtualizarMetaDTO atualizarMetaDTO) {
+    public MetaResponseDTO atualizar(UUID id, AtualizarMetaRequestDTO atualizarMetaRequestDTO) {
         log.info("Atualizando a meta... - ID: [{}]", id);
         var meta = buscar(id);
 
-        metaMapper.updateEntity(atualizarMetaDTO, meta);
+        metaMapper.updateEntity(atualizarMetaRequestDTO, meta);
 
         return toDTO(meta, metaPrecoRepository.findByMetaIdOrderByDataAscDataCriacaoAsc(id));
     }
 
     @Transactional
     @LimparCachesDeMeta
-    public MetaDTO salvarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        log.info("Salvando o preço da meta... - ID: [{}] - Data: {}", id, salvarMetaPrecoDTO.data());
+    public MetaResponseDTO salvarPreco(UUID id, MetaPrecoRequestDTO metaPrecoRequestDTO) {
+        log.info("Salvando o preço da meta... - ID: [{}] - Data: {}", id, metaPrecoRequestDTO.data());
         var meta = buscar(id);
         var historico = new ArrayList<>(metaPrecoRepository.findByMetaIdOrderByDataAscDataCriacaoAsc(id));
 
-        validarNovoPreco(historico, salvarMetaPrecoDTO);
+        validarNovoPreco(historico, metaPrecoRequestDTO);
 
-        historico.add(metaPrecoRepository.save(metaPrecoMapper.toEntity(salvarMetaPrecoDTO, meta)));
+        historico.add(metaPrecoRepository.save(metaPrecoMapper.toEntity(metaPrecoRequestDTO, meta)));
         historico.sort(Comparator.comparing(MetaPreco::getData));
 
         return toDTO(meta, historico);
@@ -121,65 +122,65 @@ public class MetaService {
                 .collect(Collectors.groupingBy(preco -> preco.getMeta().getId()));
     }
 
-    private List<AcompanhamentoMetaDTO> acompanhar(List<Meta> metas, Map<UUID, List<MetaPreco>> historicos) {
+    private List<AcompanhamentoMetaResponseDTO> acompanhar(List<Meta> metas, Map<UUID, List<MetaPreco>> historicos) {
         return metas.stream()
                 .map(meta -> acompanhar(meta, historicos.get(meta.getId())))
-                .sorted(Comparator.comparing((AcompanhamentoMetaDTO item) -> item.analise().ultimaAtualizacao(), Comparator.reverseOrder())
+                .sorted(Comparator.comparing((AcompanhamentoMetaResponseDTO item) -> item.analise().ultimaAtualizacao(), Comparator.reverseOrder())
                         .thenComparing(item -> item.meta().nome(), TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private AcompanhamentoMetaDTO acompanhar(Meta meta, List<MetaPreco> historico) {
-        return new AcompanhamentoMetaDTO(toDTO(meta, historico), analisar(historico));
+    private AcompanhamentoMetaResponseDTO acompanhar(Meta meta, List<MetaPreco> historico) {
+        return new AcompanhamentoMetaResponseDTO(toDTO(meta, historico), analisar(historico));
     }
 
-    private MetaDTO toDTO(Meta meta, List<MetaPreco> historico) {
+    private MetaResponseDTO toDTO(Meta meta, List<MetaPreco> historico) {
         return metaMapper.toDTO(meta, historico.getFirst().getData(), historico);
     }
 
-    private ResumoMetasDTO resumoVazio() {
+    private ResumoMetasResponseDTO resumoVazio() {
         var zero = ValorUtil.somarEmReais(Stream.empty());
-        return new ResumoMetasDTO(List.of(), 0, 0, zero, zero, zero, zero);
+        return new ResumoMetasResponseDTO(List.of(), 0, 0, zero, zero, zero, zero);
     }
 
-    private ResumoMetasDTO resumir(List<AcompanhamentoMetaDTO> itens) {
+    private ResumoMetasResponseDTO resumir(List<AcompanhamentoMetaResponseDTO> itens) {
         var acompanhando = naSituacao(itens, SituacaoMeta.ACOMPANHANDO);
-        var totalAtual = somar(acompanhando, AnaliseMetaDTO::precoAtual);
-        var totalInicial = somar(acompanhando, AnaliseMetaDTO::precoInicial);
+        var totalAtual = somar(acompanhando, AnaliseMetaResponseDTO::precoAtual);
+        var totalInicial = somar(acompanhando, AnaliseMetaResponseDTO::precoInicial);
 
-        return new ResumoMetasDTO(
+        return new ResumoMetasResponseDTO(
                 itens,
                 acompanhando.size(),
                 naSituacao(itens, SituacaoMeta.COMPRADA).size(),
                 totalAtual,
                 totalInicial,
                 totalAtual.subtract(totalInicial),
-                somar(acompanhando, AnaliseMetaDTO::economia));
+                somar(acompanhando, AnaliseMetaResponseDTO::economia));
     }
 
-    private List<AcompanhamentoMetaDTO> naSituacao(List<AcompanhamentoMetaDTO> itens, SituacaoMeta situacao) {
+    private List<AcompanhamentoMetaResponseDTO> naSituacao(List<AcompanhamentoMetaResponseDTO> itens, SituacaoMeta situacao) {
         return itens.stream()
                 .filter(item -> item.meta().situacao() == situacao)
                 .toList();
     }
 
-    private BigDecimal somar(List<AcompanhamentoMetaDTO> itens, Function<AnaliseMetaDTO, BigDecimal> valor) {
+    private BigDecimal somar(List<AcompanhamentoMetaResponseDTO> itens, Function<AnaliseMetaResponseDTO, BigDecimal> valor) {
         return ValorUtil.somarEmReais(itens.stream().map(item -> valor.apply(item.analise())));
     }
 
-    private void validarNovoPreco(List<MetaPreco> historico, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        if (salvarMetaPrecoDTO.data().isBefore(historico.getFirst().getData())) {
+    private void validarNovoPreco(List<MetaPreco> historico, MetaPrecoRequestDTO metaPrecoRequestDTO) {
+        if (metaPrecoRequestDTO.data().isBefore(historico.getFirst().getData())) {
             log.error("A data do registro não pode ser anterior ao primeiro preço!");
             throw new DataAnteriorAoPrimeiroPrecoException("A data do registro não pode ser anterior ao primeiro preço!");
         }
 
-        if (historico.stream().anyMatch(preco -> preco.getData().equals(salvarMetaPrecoDTO.data()) && preco.getPreco().compareTo(salvarMetaPrecoDTO.preco()) == 0)) {
+        if (historico.stream().anyMatch(preco -> preco.getData().equals(metaPrecoRequestDTO.data()) && preco.getPreco().compareTo(metaPrecoRequestDTO.preco()) == 0)) {
             log.error("Já existe um registro com esse preço nesta data!");
             throw new PrecoDuplicadoException("Já existe um registro com esse preço nesta data!");
         }
     }
 
-    private AnaliseMetaDTO analisar(List<MetaPreco> historico) {
+    private AnaliseMetaResponseDTO analisar(List<MetaPreco> historico) {
         var precos = historico.stream().map(MetaPreco::getPreco).toList();
 
         var precoInicial = historico.getFirst().getPreco();
@@ -189,7 +190,7 @@ public class MetaService {
         var precoMedio = media(precos);
         var variacao = precoAtual.subtract(precoInicial);
 
-        return new AnaliseMetaDTO(
+        return new AnaliseMetaResponseDTO(
                 precoInicial,
                 precoAtual,
                 menorPreco,

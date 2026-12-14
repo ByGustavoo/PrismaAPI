@@ -4,17 +4,15 @@ import br.com.prismaapi.enums.MesDoAno;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
-import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.previsao.BaseCalculoPrevisaoDTO;
+import br.com.prismaapi.model.dto.previsao.BaseCalculoPrevisaoResponseDTO;
 import br.com.prismaapi.model.dto.previsao.CenarioPrevisao;
-import br.com.prismaapi.model.dto.previsao.MenorSaldoDTO;
-import br.com.prismaapi.model.dto.previsao.MesPrevisaoDTO;
-import br.com.prismaapi.model.dto.previsao.PrevisaoDTO;
-import br.com.prismaapi.model.dto.recorrente.DespesasLancadasPorMes;
-import br.com.prismaapi.model.entity.cartao.Cartao;
+import br.com.prismaapi.model.dto.previsao.GastoVariavelDoCartao;
+import br.com.prismaapi.model.dto.previsao.MenorSaldoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.MesPrevisaoResponseDTO;
+import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadasPorMes;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
@@ -39,7 +37,10 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -54,24 +55,28 @@ public class PrevisaoService {
     private final ContaRepository contaRepository;
     private final LancamentoRepository lancamentoRepository;
     private final RecorrenteRepository recorrenteRepository;
+    private final PrevisaoCartaoService previsaoCartaoService;
 
     @Cacheable("previsao")
     @Transactional(readOnly = true)
-    public PrevisaoDTO prever(Integer meses) {
+    public PrevisaoResponseDTO prever(Integer meses) {
         log.info("Calculando a previsão... - Meses: {}", meses);
-        var horizonte = horizonte(meses);
+        var horizonte = meses != null ? meses : 6;
         var hoje = LocalDate.now();
         var mesAtual = YearMonth.from(hoje);
         var mesesDaBase = mesesDaBase(mesAtual);
+        var fim = mesAtual.plusMonths(horizonte).atEndOfMonth();
 
-        var lancamentos = lancamentoRepository.buscarComOrigemEntre(mesesDaBase.getFirst().atDay(1), mesAtual.plusMonths(horizonte).atEndOfMonth());
-        var cenario = cenario(mesesDaBase, lancamentos, hoje);
+        var recorrentes = recorrenteRepository.buscarComOrigemECategoria();
+        var lancamentos = lancamentoRepository.buscarComOrigemEntre(mesesDaBase.getFirst().atDay(1), fim);
+        var cenario = cenario(mesesDaBase, lancamentos, despesasDoTotal(recorrentes), hoje, fim);
 
         var saldoAtual = ValorUtil.dinheiro(contaRepository.somarSaldoDoTotal());
-        var restanteMesAtual = projetarRestante(cenario, emAbertoNoMes(mesAtual), hoje, saldoAtual);
+        var receitasRecorrentes = receitasAReceber(recorrentes, lancamentos, hoje);
+        var restanteMesAtual = projetarRestante(cenario, emAbertoNoMes(mesAtual), receitasRecorrentes, hoje, saldoAtual);
         var projecao = projetarMeses(cenario, mesAtual, horizonte, restanteMesAtual.saldoFinal());
 
-        return new PrevisaoDTO(
+        return new PrevisaoResponseDTO(
                 saldoAtual,
                 restanteMesAtual,
                 restanteMesAtual.saldoFinal(),
@@ -82,54 +87,71 @@ public class PrevisaoService {
                 cenario.base());
     }
 
-    private CenarioPrevisao cenario(List<YearMonth> mesesDaBase, List<Lancamento> lancamentos, LocalDate hoje) {
-        var recorrentes = recorrentesDoTotal();
-        var base = base(mesesDaBase, lancamentos, recorrentes);
+    private CenarioPrevisao cenario(List<YearMonth> mesesDaBase, List<Lancamento> lancamentos, List<Recorrente> recorrentes, LocalDate hoje, LocalDate fim) {
+        var daBase = lancamentosDaBase(mesesDaBase, lancamentos);
+        var base = base(mesesDaBase, daBase, recorrentes);
+        var variavel = base.despesaMedia().subtract(base.recorrentesMedia()).max(BigDecimal.ZERO);
+        var variaveisNoCartao = previsaoCartaoService.variaveisPorCartao(despesasDaBase(daBase), recorrentesPorCartao(mesesDaBase, recorrentes), variavel, MESES_DA_BASE);
+        var futuros = foraDasRepetidas(lancamentos, despesasRepetidas(mesesDaBase, lancamentos), nomes(recorrentes), YearMonth.from(hoje));
 
         return new CenarioPrevisao(
-                agendadosPorMes(lancamentos),
-                DespesasLancadasPorMes.de(lancamentos),
-                recorrentes,
+                agendadosPorMes(futuros),
+                recorrentesPorSaida(recorrentes, lancamentos, hoje, fim),
                 faturaService.parcelasPorDataDePagamento(hoje),
+                previsaoCartaoService.comprasPorVencimento(futuros, variaveisNoCartao, hoje, fim),
                 base,
-                base.despesaMedia().subtract(base.recorrentesMedia()).max(BigDecimal.ZERO),
-                despesasRepetidas(mesesDaBase, lancamentos),
-                recorrentes.stream().map(despesa -> TextoUtil.normalizar(despesa.getDescricao())).collect(Collectors.toSet()));
+                variavel.subtract(ValorUtil.somar(variaveisNoCartao.stream().map(GastoVariavelDoCartao::mensal))));
     }
 
-    private List<Recorrente> recorrentesDoTotal() {
-        return recorrenteRepository.buscarComOrigemECategoria()
-                .stream()
-                .filter(despesa -> despesa.getTipo() == TipoRecorrente.DESPESA)
-                .filter(despesa -> despesa.getSituacao() == SituacaoRecorrente.ATIVO)
-                .filter(despesa -> pesaNoTotal(despesa.getConta()) || noCredito(despesa.getCartao()))
+    private List<Recorrente> despesasDoTotal(List<Recorrente> recorrentes) {
+        return recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA))
+                .filter(despesa -> pesaNoTotal(despesa.getConta()) || previsaoCartaoService.noCredito(despesa.getCartao()))
                 .toList();
+    }
+
+    private BigDecimal receitasAReceber(List<Recorrente> recorrentes, List<Lancamento> lancamentos, LocalDate hoje) {
+        var lancadas = RecorrentesLancadasPorMes.de(TipoLancamento.RECEITA, lancamentos);
+        var mes = YearMonth.from(hoje);
+
+        var aReceber = recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.RECEITA))
+                .filter(receita -> pesaNoTotal(receita.getConta()))
+                .filter(receita -> !lancadas.contem(receita, mes))
+                .toList();
+
+        return somarRecorrentes(aReceber, hoje.plusDays(1), mes.atEndOfMonth());
+    }
+
+    private NavigableMap<LocalDate, BigDecimal> recorrentesPorSaida(List<Recorrente> recorrentes, List<Lancamento> lancamentos, LocalDate hoje, LocalDate fim) {
+        var saidas = new TreeMap<LocalDate, BigDecimal>();
+        var lancadas = RecorrentesLancadasPorMes.de(TipoLancamento.DESPESA, lancamentos);
+
+        recorrentes.forEach(despesa -> ocorrenciasEntre(despesa, hoje.plusDays(1), fim)
+                .stream()
+                .filter(vencimento -> !lancadas.contem(despesa, YearMonth.from(vencimento)))
+                .forEach(vencimento -> saidas.merge(dataDaSaida(despesa, vencimento), despesa.getValor(), BigDecimal::add)));
+
+        return saidas;
+    }
+
+    private LocalDate dataDaSaida(Recorrente despesa, LocalDate vencimento) {
+        return previsaoCartaoService.noCredito(despesa.getCartao()) ? faturaService.vencimentoDaCompra(despesa.getCartao(), vencimento) : vencimento;
     }
 
     private List<Lancamento> emAbertoNoMes(YearMonth mes) {
         return lancamentoRepository.buscarNaoPagosAte(mes.atEndOfMonth())
                 .stream()
-                .filter(this::foraDeFaturaPaga)
+                .filter(lancamento -> !previsaoCartaoService.compraNoCredito(lancamento))
                 .toList();
-    }
-
-    private int horizonte(Integer meses) {
-        var horizonte = meses != null ? meses : 6;
-
-        if (horizonte < 1 || horizonte > 24) {
-            log.warn("Informe um horizonte entre 1 e 24 meses!");
-            throw new RequisicaoInvalidaException("Informe um horizonte entre 1 e 24 meses!");
-        }
-
-        return horizonte;
     }
 
     private List<YearMonth> mesesDaBase(YearMonth mesAtual) {
         return Stream.iterate(mesAtual.minusMonths(MESES_DA_BASE), mes -> mes.isBefore(mesAtual), mes -> mes.plusMonths(1)).toList();
     }
 
-    private List<MesPrevisaoDTO> projetarMeses(CenarioPrevisao cenario, YearMonth mesAtual, int horizonte, BigDecimal saldoInicial) {
-        var projecao = new ArrayList<MesPrevisaoDTO>();
+    private List<MesPrevisaoResponseDTO> projetarMeses(CenarioPrevisao cenario, YearMonth mesAtual, int horizonte, BigDecimal saldoInicial) {
+        var projecao = new ArrayList<MesPrevisaoResponseDTO>();
         var saldo = saldoInicial;
 
         for (var mes = mesAtual.plusMonths(1); !mes.isAfter(mesAtual.plusMonths(horizonte)); mes = mes.plusMonths(1)) {
@@ -141,37 +163,51 @@ public class PrevisaoService {
         return projecao;
     }
 
-    private MenorSaldoDTO menorSaldo(MesPrevisaoDTO restanteMesAtual, List<MesPrevisaoDTO> projecao) {
+    private MenorSaldoResponseDTO menorSaldo(MesPrevisaoResponseDTO restanteMesAtual, List<MesPrevisaoResponseDTO> projecao) {
         return Stream.concat(Stream.of(restanteMesAtual), projecao.stream())
-                .min(Comparator.comparing(MesPrevisaoDTO::saldoFinal))
-                .map(mes -> new MenorSaldoDTO(mes.mes(), mes.saldoFinal()))
+                .min(Comparator.comparing(MesPrevisaoResponseDTO::saldoFinal))
+                .map(mes -> new MenorSaldoResponseDTO(mes.mes(), mes.saldoFinal()))
                 .orElseThrow();
     }
 
-    private BigDecimal resultadoMedio(List<MesPrevisaoDTO> projecao) {
-        return ValorUtil.somar(projecao.stream().map(MesPrevisaoDTO::resultado))
+    private BigDecimal resultadoMedio(List<MesPrevisaoResponseDTO> projecao) {
+        return ValorUtil.somar(projecao.stream().map(MesPrevisaoResponseDTO::resultado))
                 .divide(BigDecimal.valueOf(projecao.size()), 2, RoundingMode.HALF_UP);
     }
 
-    private BaseCalculoPrevisaoDTO base(List<YearMonth> mesesDaBase, List<Lancamento> lancamentos, List<Recorrente> recorrentes) {
-        var inicio = mesesDaBase.getFirst().atDay(1);
-        var fim = mesesDaBase.getLast().atEndOfMonth();
-        var daBase = lancamentos.stream().filter(lancamento -> entre(lancamento.getData(), inicio, fim)).toList();
+    private List<Lancamento> lancamentosDaBase(List<YearMonth> mesesDaBase, List<Lancamento> lancamentos) {
+        return lancamentos.stream()
+                .filter(lancamento -> entre(lancamento.getData(), mesesDaBase.getFirst().atDay(1), mesesDaBase.getLast().atEndOfMonth()))
+                .toList();
+    }
 
-        var recorrentesDaBase = ValorUtil.somar(mesesDaBase.stream()
-                .map(mes -> somarRecorrentes(recorrentes, mes.atDay(1), mes.atEndOfMonth())));
+    private List<Lancamento> despesasDaBase(List<Lancamento> lancamentosDaBase) {
+        return lancamentosDaBase.stream().filter(this::despesaDoTotal).toList();
+    }
 
-        return new BaseCalculoPrevisaoDTO(
+    private BaseCalculoPrevisaoResponseDTO base(List<YearMonth> mesesDaBase, List<Lancamento> daBase, List<Recorrente> recorrentes) {
+        return new BaseCalculoPrevisaoResponseDTO(
                 mesesDaBase.stream().map(YearMonth::toString).toList(),
                 media(somarLancamentos(daBase, this::receitaDoTotal)),
                 media(somarLancamentos(daBase, this::despesaDoTotal)),
-                media(recorrentesDaBase),
+                media(recorrentesNaBase(mesesDaBase, recorrentes)),
                 media(somarLancamentos(daBase, this::aporte)));
     }
 
-    private MesPrevisaoDTO projetarRestante(CenarioPrevisao cenario, List<Lancamento> emAberto, LocalDate hoje, BigDecimal saldoAtual) {
+    private BigDecimal recorrentesNaBase(List<YearMonth> mesesDaBase, List<Recorrente> recorrentes) {
+        return somarRecorrentes(recorrentes, mesesDaBase.getFirst().atDay(1), mesesDaBase.getLast().atEndOfMonth());
+    }
+
+    private Map<UUID, BigDecimal> recorrentesPorCartao(List<YearMonth> mesesDaBase, List<Recorrente> recorrentes) {
+        return recorrentes.stream()
+                .filter(despesa -> despesa.getCartao() != null)
+                .collect(Collectors.groupingBy(
+                        despesa -> despesa.getCartao().getId(),
+                        Collectors.collectingAndThen(Collectors.toList(), doCartao -> recorrentesNaBase(mesesDaBase, doCartao))));
+    }
+
+    private MesPrevisaoResponseDTO projetarRestante(CenarioPrevisao cenario, List<Lancamento> emAberto, BigDecimal receitasRecorrentes, LocalDate hoje, BigDecimal saldoAtual) {
         var mes = YearMonth.from(hoje);
-        var inicio = hoje.plusDays(1);
         var fim = mes.atEndOfMonth();
 
         var diasRestantes = BigDecimal.valueOf(mes.lengthOfMonth() - hoje.getDayOfMonth());
@@ -179,16 +215,17 @@ public class PrevisaoService {
 
         return montarMes(
                 mes,
-                somarLancamentos(emAberto, this::receitaDoTotal),
-                recorrentesSemLancamento(cenario, mes, inicio, fim),
-                parcelasEntre(cenario, inicio, fim),
+                somarLancamentos(emAberto, this::receitaDoTotal).add(receitasRecorrentes),
+                somarEntre(cenario.recorrentes(), hoje.plusDays(1), fim),
+                somarEntre(cenario.parcelas(), hoje.plusDays(1), fim),
+                somarEntre(cenario.comprasCartao(), hoje, fim),
                 variavel,
                 somarLancamentos(emAberto, this::despesaDoTotal),
                 somarLancamentos(emAberto, this::aporte),
                 saldoAtual);
     }
 
-    private MesPrevisaoDTO projetarMes(CenarioPrevisao cenario, YearMonth mes, BigDecimal saldoInicial) {
+    private MesPrevisaoResponseDTO projetarMes(CenarioPrevisao cenario, YearMonth mes, BigDecimal saldoInicial) {
         var inicio = mes.atDay(1);
         var fim = mes.atEndOfMonth();
         var agendados = cenario.agendadosPorMes().getOrDefault(mes, List.of());
@@ -196,33 +233,36 @@ public class PrevisaoService {
         return montarMes(
                 mes,
                 cenario.base().receitaMedia().add(somarLancamentos(agendados, this::receitaDoTotal)),
-                recorrentesSemLancamento(cenario, mes, inicio, fim),
-                parcelasEntre(cenario, inicio, fim),
+                somarEntre(cenario.recorrentes(), inicio, fim),
+                somarEntre(cenario.parcelas(), inicio, fim),
+                somarEntre(cenario.comprasCartao(), inicio, fim),
                 cenario.variavel(),
-                somarLancamentos(foraDasRepetidas(cenario, agendados), this::despesaDoTotal),
+                somarLancamentos(agendados, this::despesaDoTotal),
                 cenario.base().aportesMedia().add(somarLancamentos(agendados, this::aporte)),
                 saldoInicial);
     }
 
-    private List<Lancamento> foraDasRepetidas(CenarioPrevisao cenario, List<Lancamento> agendados) {
-        return agendados.stream()
+    private List<Lancamento> foraDasRepetidas(List<Lancamento> lancamentos, Set<String> repetidas, Set<String> nomesDasRecorrentes, YearMonth mesAtual) {
+        return lancamentos.stream()
                 .filter(lancamento -> {
                     var descricao = TextoUtil.normalizar(lancamento.getDescricao());
-                    return !cenario.despesasRepetidasNaBase().contains(descricao) || cenario.nomesDasRecorrentes().contains(descricao);
+                    var jaNaMedia = lancamento.getTipo() == TipoLancamento.DESPESA && repetidas.contains(descricao) && !nomesDasRecorrentes.contains(descricao);
+                    return !jaNaMedia || !YearMonth.from(lancamento.getData()).isAfter(mesAtual);
                 })
                 .toList();
     }
 
-    private MesPrevisaoDTO montarMes(YearMonth mes, BigDecimal receita, BigDecimal recorrentes, BigDecimal parcelas, BigDecimal variavel, BigDecimal agendados, BigDecimal aportes, BigDecimal saldoInicial) {
-        var despesa = ValorUtil.dinheiro(recorrentes).add(ValorUtil.dinheiro(parcelas)).add(ValorUtil.dinheiro(variavel)).add(ValorUtil.dinheiro(agendados));
+    private MesPrevisaoResponseDTO montarMes(YearMonth mes, BigDecimal receita, BigDecimal recorrentes, BigDecimal parcelas, BigDecimal comprasCartao, BigDecimal variavel, BigDecimal agendados, BigDecimal aportes, BigDecimal saldoInicial) {
+        var despesa = ValorUtil.somar(Stream.of(recorrentes, parcelas, comprasCartao, variavel, agendados).map(ValorUtil::dinheiro));
         var resultado = ValorUtil.dinheiro(receita).subtract(despesa).subtract(ValorUtil.dinheiro(aportes));
 
-        return new MesPrevisaoDTO(
+        return new MesPrevisaoResponseDTO(
                 mes,
                 MesDoAno.rotulo(mes),
                 ValorUtil.dinheiro(receita),
                 ValorUtil.dinheiro(recorrentes),
                 ValorUtil.dinheiro(parcelas),
+                ValorUtil.dinheiro(comprasCartao),
                 ValorUtil.dinheiro(variavel),
                 ValorUtil.dinheiro(agendados),
                 despesa,
@@ -231,12 +271,8 @@ public class PrevisaoService {
                 saldoInicial.add(resultado));
     }
 
-    private BigDecimal recorrentesSemLancamento(CenarioPrevisao cenario, YearMonth mes, LocalDate inicio, LocalDate fim) {
-        var semLancamento = cenario.recorrentes().stream()
-                .filter(despesa -> !cenario.despesasLancadas().contem(despesa, mes))
-                .toList();
-
-        return somarRecorrentes(semLancamento, inicio, fim);
+    private Set<String> nomes(List<Recorrente> recorrentes) {
+        return recorrentes.stream().map(despesa -> TextoUtil.normalizar(despesa.getDescricao())).collect(Collectors.toSet());
     }
 
     private Set<String> despesasRepetidas(List<YearMonth> mesesDaBase, List<Lancamento> lancamentos) {
@@ -253,32 +289,32 @@ public class PrevisaoService {
     private Map<YearMonth, List<Lancamento>> agendadosPorMes(List<Lancamento> lancamentos) {
         return lancamentos.stream()
                 .filter(lancamento -> lancamento.getSituacao() != SituacaoLancamento.PAGO)
-                .filter(this::foraDeFaturaPaga)
+                .filter(lancamento -> !previsaoCartaoService.compraNoCredito(lancamento))
                 .collect(Collectors.groupingBy(lancamento -> YearMonth.from(lancamento.getData())));
     }
 
-    private BigDecimal parcelasEntre(CenarioPrevisao cenario, LocalDate inicio, LocalDate fim) {
+    private BigDecimal somarEntre(NavigableMap<LocalDate, BigDecimal> valores, LocalDate inicio, LocalDate fim) {
         if (inicio.isAfter(fim)) return BigDecimal.ZERO;
 
-        return ValorUtil.somar(cenario.parcelas().subMap(inicio, true, fim, true).values().stream());
+        return ValorUtil.somar(valores.subMap(inicio, true, fim, true).values().stream());
     }
 
     private BigDecimal somarRecorrentes(Collection<Recorrente> recorrentes, LocalDate inicio, LocalDate fim) {
         return ValorUtil.somar(recorrentes.stream()
-                .map(despesa -> despesa.getValor().multiply(BigDecimal.valueOf(ocorrenciasEntre(despesa, inicio, fim)))));
+                .map(recorrente -> recorrente.getValor().multiply(BigDecimal.valueOf(ocorrenciasEntre(recorrente, inicio, fim).size()))));
     }
 
-    private long ocorrenciasEntre(Recorrente despesa, LocalDate inicio, LocalDate fim) {
-        var dia = despesa.getDiaVencimento();
-        var frequencia = despesa.getFrequencia();
-        var ocorrencias = 0L;
+    private List<LocalDate> ocorrenciasEntre(Recorrente recorrente, LocalDate inicio, LocalDate fim) {
+        var dia = recorrente.getDiaVencimento();
+        var frequencia = recorrente.getFrequencia();
+        var ocorrencias = new ArrayList<LocalDate>();
 
-        for (var vencimento = frequencia.ocorrenciaAnterior(despesa.getProximoVencimento(), dia); !vencimento.isBefore(inicio); vencimento = frequencia.ocorrenciaAnterior(vencimento, dia)) {
-            if (!vencimento.isAfter(fim)) ocorrencias++;
+        for (var vencimento = frequencia.ocorrenciaAnterior(recorrente.getProximoVencimento(), dia); !vencimento.isBefore(inicio); vencimento = frequencia.ocorrenciaAnterior(vencimento, dia)) {
+            if (!vencimento.isAfter(fim)) ocorrencias.add(vencimento);
         }
 
-        for (var vencimento = despesa.getProximoVencimento(); !vencimento.isAfter(fim); vencimento = frequencia.proximaOcorrencia(vencimento, dia)) {
-            if (!vencimento.isBefore(inicio)) ocorrencias++;
+        for (var vencimento = recorrente.getProximoVencimento(); !vencimento.isAfter(fim); vencimento = frequencia.proximaOcorrencia(vencimento, dia)) {
+            if (!vencimento.isBefore(inicio)) ocorrencias.add(vencimento);
         }
 
         return ocorrencias;
@@ -295,23 +331,19 @@ public class PrevisaoService {
     }
 
     private boolean despesaDoTotal(Lancamento lancamento) {
-        return lancamento.getTipo() == TipoLancamento.DESPESA && lancamento.getParcelaPaga() == null && (pesaNoTotal(lancamento.getConta()) || noCredito(lancamento.getCartao()));
+        return lancamento.getTipo() == TipoLancamento.DESPESA && lancamento.getParcelaPaga() == null && (pesaNoTotal(lancamento.getConta()) || previsaoCartaoService.noCredito(lancamento.getCartao()));
     }
 
     private boolean aporte(Lancamento lancamento) {
         return lancamento.getTipo() == TipoLancamento.TRANSFERENCIA && pesaNoTotal(lancamento.getConta()) && !pesaNoTotal(lancamento.getContaDestino());
     }
 
-    private boolean foraDeFaturaPaga(Lancamento lancamento) {
-        return lancamento.getDataPagamentoFatura() == null;
+    private boolean ativa(Recorrente recorrente, TipoRecorrente tipo) {
+        return recorrente.getTipo() == tipo && recorrente.getSituacao() == SituacaoRecorrente.ATIVO;
     }
 
     private boolean pesaNoTotal(Conta conta) {
         return conta != null && conta.getSituacao() == Situacao.ATIVO && Boolean.TRUE.equals(conta.getIncluirNoTotal());
-    }
-
-    private boolean noCredito(Cartao cartao) {
-        return cartao != null && cartao.getTipo() == TipoCartao.CREDITO;
     }
 
     private boolean entre(LocalDate data, LocalDate inicio, LocalDate fim) {

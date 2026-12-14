@@ -1,11 +1,11 @@
 package br.com.prismaapi.controller.meta;
 
-import br.com.prismaapi.enums.SituacaoMeta;
-import br.com.prismaapi.model.dto.meta.AtualizarMetaDTO;
-import br.com.prismaapi.model.dto.meta.MetaDTO;
-import br.com.prismaapi.model.dto.meta.ResumoMetasDTO;
-import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
-import br.com.prismaapi.model.dto.metapreco.SalvarMetaPrecoDTO;
+import br.com.prismaapi.model.dto.meta.AtualizarMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.FiltroMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaResponseDTO;
+import br.com.prismaapi.model.dto.meta.ResumoMetasResponseDTO;
+import br.com.prismaapi.model.dto.metapreco.MetaPrecoRequestDTO;
 import br.com.prismaapi.service.meta.MetaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,23 +23,23 @@ public class MetaController implements MetaDocs {
     private final MetaService metaService;
 
     @Override
-    public ResponseEntity<ResumoMetasDTO> listarMetas(SituacaoMeta situacao, String busca) {
-        return ResponseEntity.ok(metaService.listar(situacao, busca));
+    public ResponseEntity<ResumoMetasResponseDTO> listarMetas(FiltroMetaRequestDTO filtroMetaRequestDTO) {
+        return ResponseEntity.ok(metaService.listar(filtroMetaRequestDTO));
     }
 
     @Override
-    public ResponseEntity<MetaDTO> salvarMeta(SalvarMetaDTO salvarMetaDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.salvar(salvarMetaDTO));
+    public ResponseEntity<MetaResponseDTO> salvarMeta(MetaRequestDTO metaRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.salvar(metaRequestDTO));
     }
 
     @Override
-    public ResponseEntity<MetaDTO> salvarPreco(UUID id, SalvarMetaPrecoDTO salvarMetaPrecoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.salvarPreco(id, salvarMetaPrecoDTO));
+    public ResponseEntity<MetaResponseDTO> salvarPreco(UUID id, MetaPrecoRequestDTO metaPrecoRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(metaService.salvarPreco(id, metaPrecoRequestDTO));
     }
 
     @Override
-    public ResponseEntity<MetaDTO> atualizarMeta(UUID id, AtualizarMetaDTO atualizarMetaDTO) {
-        return ResponseEntity.ok(metaService.atualizar(id, atualizarMetaDTO));
+    public ResponseEntity<MetaResponseDTO> atualizarMeta(UUID id, AtualizarMetaRequestDTO atualizarMetaRequestDTO) {
+        return ResponseEntity.ok(metaService.atualizar(id, atualizarMetaRequestDTO));
     }
 
     @Override

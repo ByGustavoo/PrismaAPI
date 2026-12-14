@@ -2,7 +2,7 @@ package br.com.prismaapi.controller.categoria;
 
 import br.com.prismaapi.enums.TipoCategoria;
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.categoria.CategoriaDTO;
+import br.com.prismaapi.model.dto.categoria.CategoriaResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -40,7 +40,7 @@ public interface CategoriaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<List<CategoriaDTO>> listarCategorias(
+    ResponseEntity<List<CategoriaResponseDTO>> listarCategorias(
             @Parameter(description = "Tipo da categoria", example = "DESPESA")
             @RequestParam(required = false) TipoCategoria tipo);
 }

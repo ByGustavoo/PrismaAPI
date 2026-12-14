@@ -1,9 +1,10 @@
 package br.com.prismaapi.controller.aviso;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.aviso.AdiarAvisoDTO;
-import br.com.prismaapi.model.dto.aviso.AvisoDTO;
-import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
+import br.com.prismaapi.model.dto.aviso.AdiarAvisoRequestDTO;
+import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosRequestDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +12,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -50,7 +50,7 @@ public interface AvisoDocs {
                     Cada aviso traz o estado: NOVO, LIDO ou ADIADO (com adiadoAte). A marca vale enquanto a \
                     situação do aviso for a mesma — severidade, data e valor; mudou, ele volta a NOVO. O \
                     adiado volta a NOVO no dia de adiadoAte.""")
-    ResponseEntity<List<AvisoDTO>> listarAvisos();
+    ResponseEntity<List<AvisoResponseDTO>> listarAvisos();
 
     @GetMapping("/preferencias")
     @Operation(
@@ -68,7 +68,7 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos();
+    ResponseEntity<PreferenciasAvisosResponseDTO> buscarPreferenciasAvisos();
 
     @PostMapping("/{id}/leitura")
     @Operation(
@@ -89,7 +89,7 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<AvisoDTO> salvarLeituraAviso(
+    ResponseEntity<AvisoResponseDTO> salvarLeituraAviso(
             @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
             @PathVariable String id);
 
@@ -116,10 +116,10 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<AvisoDTO> salvarAdiamentoAviso(
+    ResponseEntity<AvisoResponseDTO> salvarAdiamentoAviso(
             @Parameter(description = "Id do aviso, como em aviso-fatura-3f1c...-2026-10")
             @PathVariable String id,
-            @RequestBody @Valid AdiarAvisoDTO adiarAvisoDTO);
+            @RequestBody AdiarAvisoRequestDTO adiarAvisoRequestDTO);
 
     @PostMapping("/leitura")
     @Operation(
@@ -137,12 +137,12 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<List<AvisoDTO>> salvarLeituraAvisos();
+    ResponseEntity<List<AvisoResponseDTO>> salvarLeituraAvisos();
 
     @PutMapping("/preferencias")
     @Operation(
             summary = "Atualiza as preferências dos avisos",
-            description = "Substitui as preferências inteiras. Valor fora das opções responde 400.")
+            description = "Substitui as preferências inteiras.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
@@ -156,7 +156,7 @@ public interface AvisoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<PreferenciasAvisosDTO> atualizarPreferenciasAvisos(@RequestBody @Valid PreferenciasAvisosDTO preferenciasAvisosDTO);
+    ResponseEntity<PreferenciasAvisosResponseDTO> atualizarPreferenciasAvisos(@RequestBody PreferenciasAvisosRequestDTO preferenciasAvisosRequestDTO);
 
     @DeleteMapping("/{id}/leitura")
     @Operation(

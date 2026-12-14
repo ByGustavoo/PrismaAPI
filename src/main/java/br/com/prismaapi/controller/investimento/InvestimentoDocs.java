@@ -1,18 +1,18 @@
 package br.com.prismaapi.controller.investimento;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.CarteiraDTO;
-import br.com.prismaapi.model.dto.investimento.ExtratoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.InvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarAporteInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCompraAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarCotacaoAcaoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarResgateInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarSaldoInvestimentoDTO;
-import br.com.prismaapi.model.dto.investimento.SalvarVendaAcaoDTO;
+import br.com.prismaapi.model.dto.investimento.AcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AporteInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.AtualizarInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CarteiraResponseDTO;
+import br.com.prismaapi.model.dto.investimento.CompraAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.CotacaoAcaoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.ExtratoInvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.InvestimentoResponseDTO;
+import br.com.prismaapi.model.dto.investimento.ResgateInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.SaldoInvestimentoRequestDTO;
+import br.com.prismaapi.model.dto.investimento.VendaAcaoRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -55,7 +54,7 @@ public interface InvestimentoDocs {
 
                     A reserva soma os investimentos marcados como reserva de emergência, de qualquer \
                     classe de ativo, e vem zerada quando nenhum está marcado.""")
-    ResponseEntity<CarteiraDTO> buscarCarteira();
+    ResponseEntity<CarteiraResponseDTO> buscarCarteira();
 
     @GetMapping("/{id}/extrato")
     @Operation(
@@ -89,7 +88,7 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<ExtratoInvestimentoDTO> buscarExtrato(
+    ResponseEntity<ExtratoInvestimentoResponseDTO> buscarExtrato(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id);
 
@@ -128,7 +127,7 @@ public interface InvestimentoDocs {
                     da aplicação inicial não pode estar no futuro. Nome, instituição e observações são \
                     gravados sem os espaços das pontas. Ações não são aceitas aqui: elas são cadastradas \
                     pela quantidade, em POST /investimentos/acoes.""")
-    ResponseEntity<InvestimentoDTO> salvarInvestimento(@RequestBody @Valid SalvarInvestimentoDTO salvarInvestimentoDTO);
+    ResponseEntity<InvestimentoResponseDTO> salvarInvestimento(@RequestBody InvestimentoRequestDTO investimentoRequestDTO);
 
     @PostMapping("/acoes")
     @ApiResponses(value = {
@@ -161,7 +160,7 @@ public interface InvestimentoDocs {
                     O código é gravado em maiúsculas. idConta, reservaEmergencia e as demais regras são \
                     as do cadastro por valor. A resposta traz quantidade, precoMedio (aportado dividido \
                     pela quantidade) e cotacao.""")
-    ResponseEntity<InvestimentoDTO> salvarAcao(@RequestBody @Valid SalvarAcaoDTO salvarAcaoDTO);
+    ResponseEntity<InvestimentoResponseDTO> salvarAcao(@RequestBody AcaoRequestDTO acaoRequestDTO);
 
     @PostMapping("/{id}/aportes")
     @Operation(
@@ -197,11 +196,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarAporte(
+    ResponseEntity<InvestimentoResponseDTO> salvarAporte(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarAporteInvestimentoDTO salvarAporteInvestimentoDTO);
+            @RequestBody AporteInvestimentoRequestDTO aporteInvestimentoRequestDTO);
 
     @PostMapping("/{id}/resgates")
     @Operation(
@@ -236,11 +235,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarResgate(
+    ResponseEntity<InvestimentoResponseDTO> salvarResgate(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarResgateInvestimentoDTO salvarResgateInvestimentoDTO);
+            @RequestBody ResgateInvestimentoRequestDTO resgateInvestimentoRequestDTO);
 
     @PostMapping("/{id}/saldos")
     @Operation(
@@ -271,11 +270,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarSaldo(
+    ResponseEntity<InvestimentoResponseDTO> salvarSaldo(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarSaldoInvestimentoDTO salvarSaldoInvestimentoDTO);
+            @RequestBody SaldoInvestimentoRequestDTO saldoInvestimentoRequestDTO);
 
     @PostMapping("/{id}/compras")
     @Operation(
@@ -309,11 +308,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarCompra(
+    ResponseEntity<InvestimentoResponseDTO> salvarCompra(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarCompraAcaoDTO salvarCompraAcaoDTO);
+            @RequestBody CompraAcaoRequestDTO compraAcaoRequestDTO);
 
     @PostMapping("/{id}/vendas")
     @Operation(
@@ -348,11 +347,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarVenda(
+    ResponseEntity<InvestimentoResponseDTO> salvarVenda(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarVendaAcaoDTO salvarVendaAcaoDTO);
+            @RequestBody VendaAcaoRequestDTO vendaAcaoRequestDTO);
 
     @PostMapping("/{id}/cotacoes")
     @Operation(
@@ -382,11 +381,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> salvarCotacao(
+    ResponseEntity<InvestimentoResponseDTO> salvarCotacao(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid SalvarCotacaoAcaoDTO salvarCotacaoAcaoDTO);
+            @RequestBody CotacaoAcaoRequestDTO cotacaoAcaoRequestDTO);
 
     @PutMapping("/{id}")
     @Operation(
@@ -415,11 +414,11 @@ public interface InvestimentoDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<InvestimentoDTO> atualizarInvestimento(
+    ResponseEntity<InvestimentoResponseDTO> atualizarInvestimento(
             @Parameter(description = "Id do investimento")
             @PathVariable UUID id,
 
-            @RequestBody @Valid AtualizarInvestimentoDTO atualizarInvestimentoDTO);
+            @RequestBody AtualizarInvestimentoRequestDTO atualizarInvestimentoRequestDTO);
 
     @DeleteMapping("/{id}")
     @Operation(

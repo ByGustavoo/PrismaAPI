@@ -1,8 +1,9 @@
 package br.com.prismaapi.controller.aviso;
 
-import br.com.prismaapi.model.dto.aviso.AdiarAvisoDTO;
-import br.com.prismaapi.model.dto.aviso.AvisoDTO;
-import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
+import br.com.prismaapi.model.dto.aviso.AdiarAvisoRequestDTO;
+import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosRequestDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
 import br.com.prismaapi.service.aviso.AvisoService;
 import br.com.prismaapi.service.aviso.PreferenciasAvisosService;
 import lombok.RequiredArgsConstructor;
@@ -22,33 +23,33 @@ public class AvisoController implements AvisoDocs {
     private final PreferenciasAvisosService preferenciasAvisosService;
 
     @Override
-    public ResponseEntity<List<AvisoDTO>> listarAvisos() {
+    public ResponseEntity<List<AvisoResponseDTO>> listarAvisos() {
         return ResponseEntity.ok(avisoService.listar());
     }
 
     @Override
-    public ResponseEntity<PreferenciasAvisosDTO> buscarPreferenciasAvisos() {
+    public ResponseEntity<PreferenciasAvisosResponseDTO> buscarPreferenciasAvisos() {
         return ResponseEntity.ok(preferenciasAvisosService.buscar());
     }
 
     @Override
-    public ResponseEntity<AvisoDTO> salvarLeituraAviso(String id) {
+    public ResponseEntity<AvisoResponseDTO> salvarLeituraAviso(String id) {
         return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarLeitura(id));
     }
 
     @Override
-    public ResponseEntity<AvisoDTO> salvarAdiamentoAviso(String id, AdiarAvisoDTO adiarAvisoDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarAdiamento(id, adiarAvisoDTO));
+    public ResponseEntity<AvisoResponseDTO> salvarAdiamentoAviso(String id, AdiarAvisoRequestDTO adiarAvisoRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarAdiamento(id, adiarAvisoRequestDTO));
     }
 
     @Override
-    public ResponseEntity<List<AvisoDTO>> salvarLeituraAvisos() {
+    public ResponseEntity<List<AvisoResponseDTO>> salvarLeituraAvisos() {
         return ResponseEntity.status(HttpStatus.CREATED).body(avisoService.salvarLeituras());
     }
 
     @Override
-    public ResponseEntity<PreferenciasAvisosDTO> atualizarPreferenciasAvisos(PreferenciasAvisosDTO preferenciasAvisosDTO) {
-        return ResponseEntity.ok(preferenciasAvisosService.atualizar(preferenciasAvisosDTO));
+    public ResponseEntity<PreferenciasAvisosResponseDTO> atualizarPreferenciasAvisos(PreferenciasAvisosRequestDTO preferenciasAvisosRequestDTO) {
+        return ResponseEntity.ok(preferenciasAvisosService.atualizar(preferenciasAvisosRequestDTO));
     }
 
     @Override

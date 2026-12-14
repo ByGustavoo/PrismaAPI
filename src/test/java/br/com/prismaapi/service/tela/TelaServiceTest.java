@@ -2,7 +2,7 @@ package br.com.prismaapi.service.tela;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Tela;
-import br.com.prismaapi.model.dto.tela.TelasOcultasDTO;
+import br.com.prismaapi.model.dto.tela.TelasOcultasRequestDTO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,10 +24,10 @@ class TelaServiceTest extends AbstractTest {
 
     @Test
     void atualizarOcultasTest() {
-        var telasOcultasDTO = new TelasOcultasDTO(
+        var telasOcultasRequestDTO = new TelasOcultasRequestDTO(
                 List.of(Tela.RELATORIOS, Tela.TRANSFERENCIAS, Tela.RELATORIOS));
 
-        var telas = Assertions.assertDoesNotThrow(() -> telaService.atualizarOcultas(telasOcultasDTO));
+        var telas = Assertions.assertDoesNotThrow(() -> telaService.atualizarOcultas(telasOcultasRequestDTO));
         Assertions.assertNotNull(telas);
     }
 }

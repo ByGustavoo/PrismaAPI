@@ -2,9 +2,10 @@ package br.com.prismaapi.service.meta;
 
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.SituacaoMeta;
-import br.com.prismaapi.model.dto.meta.AtualizarMetaDTO;
-import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
-import br.com.prismaapi.model.dto.metapreco.SalvarMetaPrecoDTO;
+import br.com.prismaapi.model.dto.meta.AtualizarMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.FiltroMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaRequestDTO;
+import br.com.prismaapi.model.dto.metapreco.MetaPrecoRequestDTO;
 import br.com.prismaapi.repository.meta.MetaRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -25,13 +26,13 @@ class MetaServiceTest extends AbstractTest {
 
     @Test
     void listarTest() {
-        var metas = Assertions.assertDoesNotThrow(() -> metaService.listar(SituacaoMeta.ACOMPANHANDO, null));
+        var metas = Assertions.assertDoesNotThrow(() -> metaService.listar(new FiltroMetaRequestDTO(SituacaoMeta.ACOMPANHANDO, null)));
         Assertions.assertNotNull(metas);
     }
 
     @Test
     void salvarTest() {
-        var salvarMetaDTO = new SalvarMetaDTO(
+        var metaRequestDTO = new MetaRequestDTO(
                 "Tênis Nike Air Max",
                 "https://www.nike.com/br/",
                 "https://www.nike.com/br/images/tenis-air-max.jpg",
@@ -40,7 +41,7 @@ class MetaServiceTest extends AbstractTest {
                 SituacaoMeta.ACOMPANHANDO,
                 "Comprar quando houver uma boa promoção.");
 
-        var meta = Assertions.assertDoesNotThrow(() -> metaService.salvar(salvarMetaDTO));
+        var meta = Assertions.assertDoesNotThrow(() -> metaService.salvar(metaRequestDTO));
         Assertions.assertNotNull(meta);
     }
 
@@ -48,14 +49,14 @@ class MetaServiceTest extends AbstractTest {
     void atualizarTest() {
         var idMeta = buscar(metaRepository, meta -> meta.getNome().equals("Cadeira ergonômica")).getId();
 
-        var atualizarMetaDTO = new AtualizarMetaDTO(
+        var atualizarMetaRequestDTO = new AtualizarMetaRequestDTO(
                 "Cadeira ergonômica",
                 "https://example.com/cadeira",
                 null,
                 SituacaoMeta.COMPRADA,
                 "Comprada com cupom de desconto.");
 
-        var meta = Assertions.assertDoesNotThrow(() -> metaService.atualizar(idMeta, atualizarMetaDTO));
+        var meta = Assertions.assertDoesNotThrow(() -> metaService.atualizar(idMeta, atualizarMetaRequestDTO));
         Assertions.assertNotNull(meta);
     }
 
@@ -63,12 +64,12 @@ class MetaServiceTest extends AbstractTest {
     void salvarPrecoTest() {
         var idMeta = buscar(metaRepository, meta -> meta.getNome().equals("Notebook para edição")).getId();
 
-        var salvarMetaPrecoDTO = new SalvarMetaPrecoDTO(
+        var metaPrecoRequestDTO = new MetaPrecoRequestDTO(
                 new BigDecimal("7500.00"),
                 LocalDate.now(),
                 "Promoção relâmpago");
 
-        var meta = Assertions.assertDoesNotThrow(() -> metaService.salvarPreco(idMeta, salvarMetaPrecoDTO));
+        var meta = Assertions.assertDoesNotThrow(() -> metaService.salvarPreco(idMeta, metaPrecoRequestDTO));
         Assertions.assertNotNull(meta);
     }
 

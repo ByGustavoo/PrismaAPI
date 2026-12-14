@@ -1,8 +1,9 @@
 package br.com.prismaapi.controller.fatura;
 
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.model.dto.fatura.DetalheFaturaDTO;
-import br.com.prismaapi.model.dto.fatura.FaturaCartaoDTO;
+import br.com.prismaapi.model.dto.fatura.DetalheFaturaResponseDTO;
+import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
+import br.com.prismaapi.model.dto.fatura.FiltroFaturaRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -10,13 +11,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.format.annotation.DateTimeFormat;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.YearMonth;
 import java.util.List;
-import java.util.UUID;
 
 @Tag(name = "Fatura", description = "Endpoints relacionados às faturas dos cartões de crédito")
 public interface FaturaDocs {
@@ -54,15 +53,7 @@ public interface FaturaDocs {
                     Com dataInicial ou dataFinal, devolve só as faturas que fecham dentro do recorte, \
                     pelo mês da fatura e com os dois lados inclusivos; sem eles, todas. O recorte não \
                     muda a situação nem o totalAnterior de nenhuma fatura.""")
-    ResponseEntity<List<FaturaCartaoDTO>> listarFaturas(
-            @Parameter(description = "Id do cartão de crédito; sem ele, retorna as faturas de todos")
-            @RequestParam(required = false) UUID idCartao,
-
-            @Parameter(description = "Primeiro mês do recorte, pelo mês em que a fatura fecha", example = "2026-08")
-            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth dataInicial,
-
-            @Parameter(description = "Último mês do recorte, inclusivo", example = "2026-12")
-            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth dataFinal);
+    ResponseEntity<List<FaturaCartaoResponseDTO>> listarFaturas(@ParameterObject FiltroFaturaRequestDTO filtroFaturaRequestDTO);
 
     @GetMapping("/{id}")
     @ApiResponses(value = {
@@ -89,7 +80,7 @@ public interface FaturaDocs {
                     parcelas, o id da compra, a situação e se o pagamento foi antecipado; a despesa não \
                     traz o campo parcela. O campo paga marca o item com pagamento registrado, seja ele \
                     despesa ou parcela.""")
-    ResponseEntity<DetalheFaturaDTO> buscarFatura(
+    ResponseEntity<DetalheFaturaResponseDTO> buscarFatura(
             @Parameter(description = "Id da fatura: o id do cartão seguido do mês, como em 3f1c...-2026-09")
             @PathVariable String id);
 
@@ -126,7 +117,7 @@ public interface FaturaDocs {
                     description = "Erro interno do servidor!",
                     content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
-    ResponseEntity<FaturaCartaoDTO> salvarPagamentoFatura(
+    ResponseEntity<FaturaCartaoResponseDTO> salvarPagamentoFatura(
             @Parameter(description = "Id da fatura: o id do cartão seguido do mês, como em 3f1c...-2026-09")
             @PathVariable String id);
 

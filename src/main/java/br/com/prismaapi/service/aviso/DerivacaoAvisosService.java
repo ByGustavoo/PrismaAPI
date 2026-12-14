@@ -8,12 +8,13 @@ import br.com.prismaapi.enums.SituacaoOrcamento;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoAviso;
 import br.com.prismaapi.enums.TipoCartao;
+import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.enums.TipoRecorrente;
-import br.com.prismaapi.model.dto.aviso.AvisoDTO;
-import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
-import br.com.prismaapi.model.dto.fatura.FaturaCartaoDTO;
-import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoDTO;
-import br.com.prismaapi.model.dto.recorrente.DespesasLancadasPorMes;
+import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
+import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
+import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadasPorMes;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.investimento.Investimento;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -63,10 +64,11 @@ public class DerivacaoAvisosService {
     private final PreferenciasAvisosService preferenciasAvisosService;
     private static final BigDecimal LIMITE_CRITICO = new BigDecimal("0.9");
     private static final DateTimeFormatter NOME_DO_MES = DateTimeFormatter.ofPattern("MMMM", TextoUtil.PT_BR);
+    private static final String PREFIXO_REAIS = "R$ ";
 
     @Cacheable("avisos")
     @Transactional(readOnly = true)
-    public List<AvisoDTO> derivar(LocalDate hoje) {
+    public List<AvisoResponseDTO> derivar(LocalDate hoje) {
         var preferencias = preferenciasAvisosService.buscar();
         var desligados = Set.copyOf(preferencias.tiposDesligados());
         var avisos = new ArrayList<>(avisosDeCartao(hoje, preferencias, desligados));
@@ -81,7 +83,7 @@ public class DerivacaoAvisosService {
         return ordenar(avisos, desligados);
     }
 
-    private List<AvisoDTO> avisosDeCartao(LocalDate hoje, PreferenciasAvisosDTO preferencias, Set<TipoAviso> desligados) {
+    private List<AvisoResponseDTO> avisosDeCartao(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias, Set<TipoAviso> desligados) {
         var faturaLigada = !desligados.contains(TipoAviso.FATURA_VENCENDO);
         var limiteLigado = !desligados.contains(TipoAviso.LIMITE_CARTAO);
 
@@ -89,7 +91,7 @@ public class DerivacaoAvisosService {
 
         var cartoes = cartaoRepository.findByTipo(TipoCartao.CREDITO);
         var faturas = faturaService.faturasRecentes(cartoes, hoje);
-        var avisos = new ArrayList<AvisoDTO>();
+        var avisos = new ArrayList<AvisoResponseDTO>();
 
         if (faturaLigada) avisos.addAll(faturasVencendo(faturas, hoje, preferencias));
         if (limiteLigado) avisos.addAll(cartoesPertoDoLimite(cartoes, faturas, hoje, preferencias));
@@ -97,7 +99,7 @@ public class DerivacaoAvisosService {
         return avisos;
     }
 
-    private List<AvisoDTO> faturasVencendo(List<FaturaCartaoDTO> faturas, LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> faturasVencendo(List<FaturaCartaoResponseDTO> faturas, LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         return faturas.stream()
                 .filter(fatura -> fatura.situacao() != SituacaoFatura.PAGA && fatura.situacao() != SituacaoFatura.FUTURA)
                 .filter(fatura -> fatura.valorRestante().signum() > 0)
@@ -115,7 +117,7 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private List<AvisoDTO> cartoesPertoDoLimite(List<Cartao> cartoes, List<FaturaCartaoDTO> faturas, LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> cartoesPertoDoLimite(List<Cartao> cartoes, List<FaturaCartaoResponseDTO> faturas, LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         var inicioDoAlerta = BigDecimal.valueOf(preferencias.percentualLimiteCartao()).movePointLeft(2);
         var limitesComprometidos = faturaService.somarLimitesComprometidos(cartoes, faturas);
 
@@ -126,16 +128,16 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private List<AvisoDTO> lancamentosEmAberto(LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> lancamentosEmAberto(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         return lancamentoRepository.buscarNaoPagosAte(hoje.plusDays(preferencias.diasAntecedencia()))
                 .stream()
                 .map(lancamento -> avisoDoLancamento(lancamento, hoje))
                 .toList();
     }
 
-    private List<AvisoDTO> recorrentesVencendo(LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> recorrentesVencendo(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         var limite = hoje.plusDays(preferencias.diasAntecedencia());
-        var lancadas = DespesasLancadasPorMes.de(lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1), YearMonth.from(limite).atEndOfMonth()));
+        var lancadas = RecorrentesLancadasPorMes.de(TipoLancamento.DESPESA, lancamentoRepository.buscarComOrigemEntre(YearMonth.from(hoje).atDay(1), YearMonth.from(limite).atEndOfMonth()));
 
         return recorrenteRepository.findBySituacao(SituacaoRecorrente.ATIVO)
                 .stream()
@@ -147,7 +149,7 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private List<AvisoDTO> orcamentosNoLimite(LocalDate hoje) {
+    private List<AvisoResponseDTO> orcamentosNoLimite(LocalDate hoje) {
         var mes = YearMonth.from(hoje);
 
         return orcamentoService.visaoGeral(mes)
@@ -166,7 +168,7 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private Optional<AvisoDTO> saldoNegativoPrevisto(LocalDate hoje) {
+    private Optional<AvisoResponseDTO> saldoNegativoPrevisto(LocalDate hoje) {
         var previsao = previsaoService.prever(null);
         var mesAtual = YearMonth.from(hoje);
 
@@ -184,7 +186,7 @@ public class DerivacaoAvisosService {
                         "/planejamento/previsao"));
     }
 
-    private List<AvisoDTO> investimentosSemAtualizacao(LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> investimentosSemAtualizacao(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         return investimentoRepository.findByDataUltimaMovimentacaoLessThanEqual(hoje.minusDays(preferencias.diasLembreteInvestimento()))
                 .stream()
                 .map(investimento -> novo(
@@ -199,7 +201,7 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private List<AvisoDTO> metasSemPreco(LocalDate hoje, PreferenciasAvisosDTO preferencias) {
+    private List<AvisoResponseDTO> metasSemPreco(LocalDate hoje, PreferenciasAvisosResponseDTO preferencias) {
         return metaPrecoRepository.buscarAcompanhadasSemPrecoDesde(hoje.minusDays(preferencias.diasLembreteMeta()))
                 .stream()
                 .map(meta -> novo(
@@ -214,7 +216,7 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
-    private AvisoDTO avisoDoLimite(Cartao cartao, Map<UUID, BigDecimal> limitesComprometidos, LocalDate hoje) {
+    private AvisoResponseDTO avisoDoLimite(Cartao cartao, Map<UUID, BigDecimal> limitesComprometidos, LocalDate hoje) {
         var limite = cartao.getLimiteCredito();
         var comprometido = limitesComprometidos.get(cartao.getId());
 
@@ -229,7 +231,7 @@ public class DerivacaoAvisosService {
                 "/cartoes");
     }
 
-    private Optional<AvisoDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, DespesasLancadasPorMes lancadas, LocalDate hoje) {
+    private Optional<AvisoResponseDTO> avisoDaRecorrente(Recorrente despesa, LocalDate vencimento, RecorrentesLancadasPorMes lancadas, LocalDate hoje) {
         if (lancadas.contem(despesa, YearMonth.from(vencimento))) return Optional.empty();
 
         return Optional.of(novo(
@@ -243,7 +245,7 @@ public class DerivacaoAvisosService {
                 "/planejamento/recorrentes"));
     }
 
-    private AvisoDTO avisoDoLancamento(Lancamento lancamento, LocalDate hoje) {
+    private AvisoResponseDTO avisoDoLancamento(Lancamento lancamento, LocalDate hoje) {
         var data = lancamento.getData();
         var tipo = tipoDoAviso(lancamento);
 
@@ -279,20 +281,20 @@ public class DerivacaoAvisosService {
         };
     }
 
-    private List<AvisoDTO> ordenar(List<AvisoDTO> avisos, Set<TipoAviso> desligados) {
+    private List<AvisoResponseDTO> ordenar(List<AvisoResponseDTO> avisos, Set<TipoAviso> desligados) {
         return avisos.stream()
                 .filter(aviso -> !desligados.contains(aviso.tipo()))
-                .sorted(Comparator.comparing((AvisoDTO aviso) -> aviso.severidade().getPrioridade())
-                        .thenComparing(AvisoDTO::data)
-                        .thenComparing(AvisoDTO::titulo, TextoUtil.ORDEM_ALFABETICA))
+                .sorted(Comparator.comparing((AvisoResponseDTO aviso) -> aviso.severidade().getPrioridade())
+                        .thenComparing(AvisoResponseDTO::data)
+                        .thenComparing(AvisoResponseDTO::titulo, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private AvisoDTO novo(String id, TipoAviso tipo, SeveridadeAviso severidade, String titulo, String descricao, LocalDate data, BigDecimal valor, String rota) {
-        return new AvisoDTO(id, tipo, severidade, titulo, descricao, data, valor, rota, EstadoAviso.NOVO, null);
+    private AvisoResponseDTO novo(String id, TipoAviso tipo, SeveridadeAviso severidade, String titulo, String descricao, LocalDate data, BigDecimal valor, String rota) {
+        return new AvisoResponseDTO(id, tipo, severidade, titulo, descricao, data, valor, rota, EstadoAviso.NOVO, null);
     }
 
-    private String descricaoDaFatura(FaturaCartaoDTO fatura, LocalDate hoje) {
+    private String descricaoDaFatura(FaturaCartaoResponseDTO fatura, LocalDate hoje) {
         return switch (fatura.situacao()) {
             case ABERTA -> "Aberta até " + fatura.dataFechamento().format(DateTimeFormatter.ofPattern("dd/MM")) + " — " + vencimentoEm(hoje, fatura.dataVencimento());
             case VENCIDA -> "Sem pagamento registrado — " + vencimentoEm(hoje, fatura.dataVencimento());
@@ -318,7 +320,7 @@ public class DerivacaoAvisosService {
         return percentual(comprometido, limite) + "% do limite em uso, com as parcelas futuras — " + folga;
     }
 
-    private String descricaoDoOrcamento(ConsumoOrcamentoDTO item, YearMonth mes) {
+    private String descricaoDoOrcamento(ConsumoOrcamentoResponseDTO item, YearMonth mes) {
         var limite = item.orcamento().limiteMensal();
         var mesDoLimite = mes.format(NOME_DO_MES);
 
@@ -337,7 +339,7 @@ public class DerivacaoAvisosService {
         var formato = NumberFormat.getIntegerInstance(TextoUtil.PT_BR);
         formato.setRoundingMode(RoundingMode.HALF_UP);
 
-        return "R$ " + formato.format(valor);
+        return PREFIXO_REAIS + formato.format(valor);
     }
 
     private BigDecimal percentual(BigDecimal parte, BigDecimal total) {

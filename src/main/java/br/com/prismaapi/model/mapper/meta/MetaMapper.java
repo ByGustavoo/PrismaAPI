@@ -1,8 +1,8 @@
 package br.com.prismaapi.model.mapper.meta;
 
-import br.com.prismaapi.model.dto.meta.AtualizarMetaDTO;
-import br.com.prismaapi.model.dto.meta.MetaDTO;
-import br.com.prismaapi.model.dto.meta.SalvarMetaDTO;
+import br.com.prismaapi.model.dto.meta.AtualizarMetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaRequestDTO;
+import br.com.prismaapi.model.dto.meta.MetaResponseDTO;
 import br.com.prismaapi.model.entity.meta.Meta;
 import br.com.prismaapi.model.entity.metapreco.MetaPreco;
 import br.com.prismaapi.model.mapper.metapreco.MetaPrecoMapper;
@@ -20,7 +20,7 @@ public interface MetaMapper {
     @Mapping(target = "id", source = "meta.id")
     @Mapping(target = "historico", source = "historico")
     @Mapping(target = "dataCriacao", source = "dataCriacao")
-    MetaDTO toDTO(Meta meta, LocalDate dataCriacao, List<MetaPreco> historico);
+    MetaResponseDTO toDTO(Meta meta, LocalDate dataCriacao, List<MetaPreco> historico);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
@@ -28,7 +28,7 @@ public interface MetaMapper {
     @Mapping(target = "url", qualifiedByName = "textoOuNulo")
     @Mapping(target = "urlImagem", qualifiedByName = "textoOuNulo")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    Meta toEntity(SalvarMetaDTO salvarMetaDTO);
+    Meta toEntity(MetaRequestDTO metaRequestDTO);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
@@ -36,5 +36,5 @@ public interface MetaMapper {
     @Mapping(target = "url", qualifiedByName = "textoOuNulo")
     @Mapping(target = "urlImagem", qualifiedByName = "textoOuNulo")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    void updateEntity(AtualizarMetaDTO atualizarMetaDTO, @MappingTarget Meta meta);
+    void updateEntity(AtualizarMetaRequestDTO atualizarMetaRequestDTO, @MappingTarget Meta meta);
 }

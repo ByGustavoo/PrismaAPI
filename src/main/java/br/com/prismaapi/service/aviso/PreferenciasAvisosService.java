@@ -1,7 +1,7 @@
 package br.com.prismaapi.service.aviso;
 
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
-import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosRequestDTO;
+import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
 import br.com.prismaapi.model.entity.preferenciasavisos.PreferenciasAvisos;
 import br.com.prismaapi.model.mapper.preferenciasavisos.PreferenciasAvisosMapper;
 import br.com.prismaapi.repository.preferenciasavisos.PreferenciasAvisosRepository;
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -25,19 +24,18 @@ public class PreferenciasAvisosService {
 
     @Cacheable("preferencias-avisos")
     @Transactional(readOnly = true)
-    public PreferenciasAvisosDTO buscar() {
+    public PreferenciasAvisosResponseDTO buscar() {
         log.info("Buscando as preferências dos avisos...");
         return preferenciasAvisosMapper.toDTO(preferencias());
     }
 
     @Transactional
     @CacheEvict(value = {"avisos", "preferencias-avisos"}, allEntries = true)
-    public PreferenciasAvisosDTO atualizar(PreferenciasAvisosDTO preferenciasAvisosDTO) {
-        log.info("Atualizando as preferências dos avisos... - Preferências: {}", preferenciasAvisosDTO);
-        validar(preferenciasAvisosDTO);
+    public PreferenciasAvisosResponseDTO atualizar(PreferenciasAvisosRequestDTO preferenciasAvisosRequestDTO) {
+        log.info("Atualizando as preferências dos avisos... - Preferências: {}", preferenciasAvisosRequestDTO);
 
         var preferencias = preferencias();
-        preferenciasAvisosMapper.updateEntity(preferenciasAvisosDTO, preferencias);
+        preferenciasAvisosMapper.updateEntity(preferenciasAvisosRequestDTO, preferencias);
 
         return preferenciasAvisosMapper.toDTO(preferenciasAvisosRepository.save(preferencias));
     }
@@ -50,28 +48,6 @@ public class PreferenciasAvisosService {
     }
 
     private PreferenciasAvisos padrao() {
-        return preferenciasAvisosMapper.toEntity(new PreferenciasAvisosDTO(List.of(), 15, 70, 30, 30));
-    }
-
-    private void validar(PreferenciasAvisosDTO preferenciasAvisosDTO) {
-        if (!Set.of(3, 7, 15, 30).contains(preferenciasAvisosDTO.diasAntecedencia())) {
-            log.warn("Escolha uma antecedência de 3, 7, 15 ou 30 dias!");
-            throw new RequisicaoInvalidaException("Escolha uma antecedência de 3, 7, 15 ou 30 dias!");
-        }
-
-        if (!Set.of(70, 80, 90).contains(preferenciasAvisosDTO.percentualLimiteCartao())) {
-            log.warn("Escolha um limite do cartão de 70%, 80% ou 90%!");
-            throw new RequisicaoInvalidaException("Escolha um limite do cartão de 70%, 80% ou 90%!");
-        }
-
-        if (!Set.of(15, 30, 60).contains(preferenciasAvisosDTO.diasLembreteInvestimento())) {
-            log.warn("Escolha um lembrete de investimentos de 15, 30 ou 60 dias!");
-            throw new RequisicaoInvalidaException("Escolha um lembrete de investimentos de 15, 30 ou 60 dias!");
-        }
-
-        if (!Set.of(7, 15, 30).contains(preferenciasAvisosDTO.diasLembreteMeta())) {
-            log.warn("Escolha um lembrete de metas de 7, 15 ou 30 dias!");
-            throw new RequisicaoInvalidaException("Escolha um lembrete de metas de 7, 15 ou 30 dias!");
-        }
+        return preferenciasAvisosMapper.toEntity(new PreferenciasAvisosRequestDTO(List.of(), 15, 70, 30, 30));
     }
 }

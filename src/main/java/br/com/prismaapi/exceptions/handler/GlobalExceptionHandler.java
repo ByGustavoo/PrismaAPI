@@ -2,7 +2,6 @@ package br.com.prismaapi.exceptions.handler;
 
 import br.com.prismaapi.exceptions.*;
 import br.com.prismaapi.exceptions.dto.ErrorResponseDTO;
-import br.com.prismaapi.exceptions.dto.MethodArgumentNotValidResponseDTO;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.log4j.Log4j2;
@@ -10,7 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,33 +17,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
 @Log4j2
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Set<String> CAMPO_AUSENTE = Set.of("NotNull", "NotBlank");
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponseDTO> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex, HttpServletRequest pHttpServletRequest) {
-
-        var errors = errosPorCampo(ex);
-
-        var response = new ErrorResponseDTO(
-                HttpStatus.BAD_REQUEST.value(),
-                "Erro de Validação!",
-                pHttpServletRequest.getRequestURI(),
-                "/PrismaAPI/problems/validation-error",
-                "A requisição contém dados inválidos!",
-                errors
-        );
-
-        return ResponseEntity.badRequest().body(response);
+        return parametroEmFormatoInvalido(ex.getFieldErrors().getFirst().getField(), pHttpServletRequest);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -62,15 +41,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponseDTO> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex, HttpServletRequest pHttpServletRequest) {
-
-        var response = new ErrorResponseDTO(
-                HttpStatus.BAD_REQUEST.value(),
-                "Parâmetros Inválidos!",
-                pHttpServletRequest.getRequestURI(),
-                "/PrismaAPI/problems/invalid-parameters",
-                "O parâmetro '" + ex.getName() + "' foi informado num formato inválido!");
-
-        return ResponseEntity.badRequest().body(response);
+        return parametroEmFormatoInvalido(ex.getName(), pHttpServletRequest);
     }
 
     @ExceptionHandler(RequisicaoInvalidaException.class)
@@ -307,6 +278,19 @@ public class GlobalExceptionHandler {
                 "O método '" + ex.getMethod() + "' não é aceito neste endpoint!");
 
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(response);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponseDTO> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException ex, HttpServletRequest pHttpServletRequest) {
+
+        var response = new ErrorResponseDTO(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
+                "Formato não Suportado!",
+                pHttpServletRequest.getRequestURI(),
+                "/PrismaAPI/problems/unsupported-media-type",
+                "O corpo da requisição precisa ser enviado como application/json!");
+
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(response);
     }
 
     @ExceptionHandler(ContaDuplicadaException.class)
@@ -649,19 +633,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
     }
 
-    @ExceptionHandler(CategoriaObrigatoriaException.class)
-    public ResponseEntity<ErrorResponseDTO> handleCategoriaObrigatoriaException(CategoriaObrigatoriaException ex, HttpServletRequest pHttpServletRequest) {
-
-        var response = new ErrorResponseDTO(
-                HttpStatus.UNPROCESSABLE_CONTENT.value(),
-                "Categoria Obrigatória!",
-                pHttpServletRequest.getRequestURI(),
-                "/PrismaAPI/problems/categoria-obrigatoria",
-                ex.getMessage());
-
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
-    }
-
     @ExceptionHandler(CategoriaDeDespesaException.class)
     public ResponseEntity<ErrorResponseDTO> handleCategoriaDeDespesaException(CategoriaDeDespesaException ex, HttpServletRequest pHttpServletRequest) {
 
@@ -779,32 +750,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
     }
 
-    @ExceptionHandler(CodigoDaAcaoObrigatorioException.class)
-    public ResponseEntity<ErrorResponseDTO> handleCodigoDaAcaoObrigatorioException(CodigoDaAcaoObrigatorioException ex, HttpServletRequest pHttpServletRequest) {
-
-        var response = new ErrorResponseDTO(
-                HttpStatus.UNPROCESSABLE_CONTENT.value(),
-                "Código da Ação Obrigatório!",
-                pHttpServletRequest.getRequestURI(),
-                "/PrismaAPI/problems/codigo-da-acao-obrigatorio",
-                ex.getMessage());
-
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
-    }
-
-    @ExceptionHandler(QuantidadeDeAcoesObrigatoriaException.class)
-    public ResponseEntity<ErrorResponseDTO> handleQuantidadeDeAcoesObrigatoriaException(QuantidadeDeAcoesObrigatoriaException ex, HttpServletRequest pHttpServletRequest) {
-
-        var response = new ErrorResponseDTO(
-                HttpStatus.UNPROCESSABLE_CONTENT.value(),
-                "Quantidade de Ações Obrigatória!",
-                pHttpServletRequest.getRequestURI(),
-                "/PrismaAPI/problems/quantidade-de-acoes-obrigatoria",
-                ex.getMessage());
-
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
-    }
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDTO> handleInternalServerErrorException(Exception ex, HttpServletRequest pHttpServletRequest) {
 
@@ -820,19 +765,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 
-    private List<MethodArgumentNotValidResponseDTO> errosPorCampo(MethodArgumentNotValidException ex) {
-        return ex.getFieldErrors()
-                .stream()
-                .collect(Collectors.toMap(FieldError::getField, Function.identity(), this::maisRelevante, LinkedHashMap::new))
-                .values()
-                .stream()
-                .map(fieldError -> new MethodArgumentNotValidResponseDTO(
-                        fieldError.getField(),
-                        fieldError.getDefaultMessage()))
-                .toList();
-    }
+    private ResponseEntity<ErrorResponseDTO> parametroEmFormatoInvalido(String parametro, HttpServletRequest pHttpServletRequest) {
+        var response = new ErrorResponseDTO(
+                HttpStatus.BAD_REQUEST.value(),
+                "Parâmetros Inválidos!",
+                pHttpServletRequest.getRequestURI(),
+                "/PrismaAPI/problems/invalid-parameters",
+                "O parâmetro '" + parametro + "' foi informado num formato inválido!");
 
-    private FieldError maisRelevante(FieldError atual, FieldError outro) {
-        return CAMPO_AUSENTE.contains(outro.getCode()) ? outro : atual;
+        return ResponseEntity.badRequest().body(response);
     }
 }

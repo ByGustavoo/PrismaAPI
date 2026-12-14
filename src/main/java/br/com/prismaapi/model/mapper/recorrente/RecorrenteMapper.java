@@ -3,8 +3,8 @@ package br.com.prismaapi.model.mapper.recorrente;
 import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
-import br.com.prismaapi.model.dto.recorrente.RecorrenteDTO;
-import br.com.prismaapi.model.dto.recorrente.SalvarRecorrenteDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.model.entity.recorrente.Recorrente;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
@@ -23,7 +23,7 @@ public interface RecorrenteMapper {
     @Mapping(target = "idOrigem", expression = "java(idOrigem(recorrente))")
     @Mapping(target = "nomeOrigem", expression = "java(nomeOrigem(recorrente))")
     @Mapping(target = "proximoVencimento", source = "proximoVencimento")
-    RecorrenteDTO toDTO(Recorrente recorrente, LocalDate proximoVencimento);
+    RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate proximoVencimento);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
@@ -33,7 +33,7 @@ public interface RecorrenteMapper {
     @Mapping(target = "diaVencimento", source = "diaVencimento")
     @Mapping(target = "categoria", source = "vinculos.categoria")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    Recorrente toEntity(SalvarRecorrenteDTO salvarRecorrenteDTO, VinculosLancamento vinculos, Short diaVencimento);
+    Recorrente toEntity(RecorrenteRequestDTO recorrenteRequestDTO, VinculosLancamento vinculos, Short diaVencimento);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)
@@ -43,7 +43,7 @@ public interface RecorrenteMapper {
     @Mapping(target = "diaVencimento", source = "diaVencimento")
     @Mapping(target = "categoria", source = "vinculos.categoria")
     @Mapping(target = "observacoes", qualifiedByName = "textoOuNulo")
-    void updateEntity(SalvarRecorrenteDTO salvarRecorrenteDTO, VinculosLancamento vinculos, Short diaVencimento, @MappingTarget Recorrente recorrente);
+    void updateEntity(RecorrenteRequestDTO recorrenteRequestDTO, VinculosLancamento vinculos, Short diaVencimento, @MappingTarget Recorrente recorrente);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "frequencia", source = "frequencia")

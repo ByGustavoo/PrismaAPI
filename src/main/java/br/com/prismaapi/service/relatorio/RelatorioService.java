@@ -3,23 +3,22 @@ package br.com.prismaapi.service.relatorio;
 import br.com.prismaapi.enums.GrupoOrigem;
 import br.com.prismaapi.enums.MesDoAno;
 import br.com.prismaapi.enums.TipoLancamento;
-import br.com.prismaapi.exceptions.RequisicaoInvalidaException;
 import br.com.prismaapi.model.dto.dashboard.LinhaDoSaldo;
-import br.com.prismaapi.model.dto.dashboard.fluxo.FluxoDTO;
-import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaDTO;
+import br.com.prismaapi.model.dto.dashboard.fluxo.FluxoResponseDTO;
+import br.com.prismaapi.model.dto.dashboard.gasto.categoria.GastoCategoriaResponseDTO;
 import br.com.prismaapi.model.dto.dashboard.projection.MovimentoDiarioProjecao;
-import br.com.prismaapi.model.dto.dashboard.saldo.SaldoDTO;
-import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoDTO;
+import br.com.prismaapi.model.dto.dashboard.saldo.SaldoResponseDTO;
+import br.com.prismaapi.model.dto.dashboard.variacao.VariacaoResponseDTO;
 import br.com.prismaapi.model.dto.relatorio.BaldeRelatorio;
-import br.com.prismaapi.model.dto.relatorio.GastoOrigemDTO;
-import br.com.prismaapi.model.dto.relatorio.PatrimonioDTO;
-import br.com.prismaapi.model.dto.relatorio.RelatorioDTO;
+import br.com.prismaapi.model.dto.relatorio.GastoOrigemResponseDTO;
+import br.com.prismaapi.model.dto.relatorio.PatrimonioResponseDTO;
+import br.com.prismaapi.model.dto.relatorio.RelatorioRequestDTO;
+import br.com.prismaapi.model.dto.relatorio.RelatorioResponseDTO;
 import br.com.prismaapi.model.dto.relatorio.projection.GastoOrigemProjecao;
 import br.com.prismaapi.model.mapper.categoria.CategoriaMapper;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.service.investimento.InvestimentoService;
 import br.com.prismaapi.service.saldo.SaldoService;
-import br.com.prismaapi.util.PeriodoUtil;
 import br.com.prismaapi.util.ValorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,11 +48,12 @@ public class RelatorioService {
 
     @Cacheable("relatorios")
     @Transactional(readOnly = true)
-    public RelatorioDTO resumir(LocalDate dataInicial, LocalDate dataFinal) {
-        log.info("Resumindo o relatório... - Data Inicial: {} - Data Final: {}", dataInicial, dataFinal);
-        validar(dataInicial, dataFinal);
+    public RelatorioResponseDTO resumir(RelatorioRequestDTO relatorioRequestDTO) {
+        log.info("Resumindo o relatório... - Data Inicial: {} - Data Final: {}", relatorioRequestDTO.dataInicial(), relatorioRequestDTO.dataFinal());
 
         var hoje = LocalDate.now();
+        var dataInicial = relatorioRequestDTO.dataInicial();
+        var dataFinal = relatorioRequestDTO.dataFinal();
         var dias = ChronoUnit.DAYS.between(dataInicial, dataFinal) + 1;
         var fimAnterior = dataInicial.minusDays(1);
         var inicioAnterior = fimAnterior.minusDays(dias - 1);
@@ -66,14 +66,14 @@ public class RelatorioService {
         var mesesDoPatrimonio = mesesDoPatrimonio(dataInicial, dataFinal);
         var linhaDoSaldo = saldoService.linhaDoSaldo(datasDoSaldo(baldes, mesesDoPatrimonio, hoje), hoje);
 
-        return new RelatorioDTO(
+        return new RelatorioResponseDTO(
                 dataInicial,
                 dataFinal,
                 receitas,
                 despesas,
                 receitas.subtract(despesas),
-                VariacaoDTO.entre(receitas, ValorUtil.dinheiro(resumo.receitasAnteriores())),
-                VariacaoDTO.entre(despesas, ValorUtil.dinheiro(resumo.despesasAnteriores())),
+                VariacaoResponseDTO.entre(receitas, ValorUtil.dinheiro(resumo.receitasAnteriores())),
+                VariacaoResponseDTO.entre(despesas, ValorUtil.dinheiro(resumo.despesasAnteriores())),
                 resumo.quantidade().intValue(),
                 porCategoria(TipoLancamento.DESPESA, dataInicial, dataFinal, despesas),
                 porCategoria(TipoLancamento.RECEITA, dataInicial, dataFinal, receitas),
@@ -81,15 +81,6 @@ public class RelatorioService {
                 despesasPorOrigem(dataInicial, dataFinal, despesas),
                 saldos(baldes, linhaDoSaldo),
                 patrimonio(mesesDoPatrimonio, linhaDoSaldo, hoje));
-    }
-
-    private void validar(LocalDate dataInicial, LocalDate dataFinal) {
-        if (dataInicial == null || dataFinal == null) {
-            log.warn("Informe o início e o fim do período!");
-            throw new RequisicaoInvalidaException("Informe o início e o fim do período!");
-        }
-
-        PeriodoUtil.validar(dataInicial, dataFinal);
     }
 
     private List<BaldeRelatorio> baldes(LocalDate inicio, LocalDate fim, long dias) {
@@ -141,9 +132,9 @@ public class RelatorioService {
         return datas;
     }
 
-    private List<SaldoDTO> saldos(List<BaldeRelatorio> baldes, LinhaDoSaldo linhaDoSaldo) {
+    private List<SaldoResponseDTO> saldos(List<BaldeRelatorio> baldes, LinhaDoSaldo linhaDoSaldo) {
         return baldes.stream()
-                .map(balde -> new SaldoDTO(balde.rotulo(), ValorUtil.dinheiro(linhaDoSaldo.em(balde.fim()))))
+                .map(balde -> new SaldoResponseDTO(balde.rotulo(), ValorUtil.dinheiro(linhaDoSaldo.em(balde.fim()))))
                 .toList();
     }
 
@@ -156,49 +147,49 @@ public class RelatorioService {
                 .toList();
     }
 
-    private List<GastoCategoriaDTO> porCategoria(TipoLancamento tipo, LocalDate inicio, LocalDate fim, BigDecimal total) {
+    private List<GastoCategoriaResponseDTO> porCategoria(TipoLancamento tipo, LocalDate inicio, LocalDate fim, BigDecimal total) {
         return lancamentoRepository.agruparPorCategoria(tipo, inicio, fim)
                 .stream()
-                .map(grupo -> new GastoCategoriaDTO(
+                .map(grupo -> new GastoCategoriaResponseDTO(
                         categoriaMapper.toDTO(grupo.categoria()),
                         ValorUtil.dinheiro(grupo.valor()),
                         ValorUtil.fracao(grupo.valor(), total)))
                 .toList();
     }
 
-    private List<FluxoDTO> fluxoCaixa(List<BaldeRelatorio> baldes, LocalDate inicio, LocalDate fim) {
+    private List<FluxoResponseDTO> fluxoCaixa(List<BaldeRelatorio> baldes, LocalDate inicio, LocalDate fim) {
         var movimentos = lancamentoRepository.agruparReceitasEDespesasPorDia(inicio, fim);
 
         return baldes.stream()
-                .map(balde -> new FluxoDTO(
+                .map(balde -> new FluxoResponseDTO(
                         balde.rotulo(),
                         somarNoBalde(movimentos, balde, TipoLancamento.RECEITA),
                         somarNoBalde(movimentos, balde, TipoLancamento.DESPESA)))
                 .toList();
     }
 
-    private List<GastoOrigemDTO> despesasPorOrigem(LocalDate inicio, LocalDate fim, BigDecimal total) {
+    private List<GastoOrigemResponseDTO> despesasPorOrigem(LocalDate inicio, LocalDate fim, BigDecimal total) {
         return lancamentoRepository.agruparDespesasPorOrigem(inicio, fim)
                 .stream()
                 .map(gasto -> gastoDaOrigem(gasto, total))
                 .toList();
     }
 
-    private GastoOrigemDTO gastoDaOrigem(GastoOrigemProjecao gasto, BigDecimal total) {
+    private GastoOrigemResponseDTO gastoDaOrigem(GastoOrigemProjecao gasto, BigDecimal total) {
         var valor = ValorUtil.dinheiro(gasto.valor());
         var fracao = ValorUtil.fracao(gasto.valor(), total);
 
-        if (gasto.idConta() != null) return new GastoOrigemDTO(gasto.idConta(), gasto.nomeConta(), GrupoOrigem.CONTA, valor, fracao);
+        if (gasto.idConta() != null) return new GastoOrigemResponseDTO(gasto.idConta(), gasto.nomeConta(), GrupoOrigem.CONTA, valor, fracao);
 
-        return new GastoOrigemDTO(gasto.idCartao(), gasto.nomeCartao(), GrupoOrigem.CARTAO, valor, fracao);
+        return new GastoOrigemResponseDTO(gasto.idCartao(), gasto.nomeCartao(), GrupoOrigem.CARTAO, valor, fracao);
     }
 
-    private List<PatrimonioDTO> patrimonio(List<YearMonth> meses, LinhaDoSaldo linhaDoSaldo, LocalDate hoje) {
+    private List<PatrimonioResponseDTO> patrimonio(List<YearMonth> meses, LinhaDoSaldo linhaDoSaldo, LocalDate hoje) {
         return investimentoService.evolucaoNosMeses(meses)
                 .stream()
                 .map(carteira -> {
                     var contas = ValorUtil.dinheiro(linhaDoSaldo.em(fechamento(carteira.mes(), hoje)));
-                    return new PatrimonioDTO(carteira.mes(), carteira.rotulo(), contas, carteira.valor(), contas.add(carteira.valor()));
+                    return new PatrimonioResponseDTO(carteira.mes(), carteira.rotulo(), contas, carteira.valor(), contas.add(carteira.valor()));
                 })
                 .toList();
     }
