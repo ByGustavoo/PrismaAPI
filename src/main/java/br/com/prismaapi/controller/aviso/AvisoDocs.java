@@ -38,13 +38,16 @@ public interface AvisoDocs {
                     lançamentos pendentes ou agendados dentro da antecedência, inclusive os atrasados, \
                     recorrentes sem lançamento no mês, cartões de crédito a partir do percentual escolhido \
                     do limite, orçamentos do mês a partir de 80% do limite, o primeiro mês em que a \
-                    previsão fica negativa e investimentos e metas sem atualização há mais tempo que o \
-                    lembrete escolhido. Os tipos desligados nas preferências não aparecem.
+                    previsão fica negativa, investimentos e metas sem atualização há mais tempo que o \
+                    lembrete escolhido e as assinaturas que ficaram mais caras nos últimos 30 dias (o valor \
+                    é quanto elas passaram a custar a mais por ano). Os tipos desligados nas preferências \
+                    não aparecem.
 
                     A severidade é CRITICO para o que vence em até dois dias ou já venceu, para o cartão a \
                     partir de 90% do limite, para o orçamento estourado e para o saldo negativo no mês atual \
                     ou no seguinte; ATENCAO para o que vence em até sete dias, para o cartão abaixo de 90%, \
-                    para o orçamento em alerta, para o saldo negativo mais adiante e para os lembretes; INFO \
+                    para o orçamento em alerta, para o saldo negativo mais adiante, para os lembretes e para a \
+                    assinatura mais cara; INFO \
                     para o resto. Lançamento agendado é sempre INFO.
 
                     Cada aviso traz o estado: NOVO, LIDO ou ADIADO (com adiadoAte). A marca vale enquanto a \

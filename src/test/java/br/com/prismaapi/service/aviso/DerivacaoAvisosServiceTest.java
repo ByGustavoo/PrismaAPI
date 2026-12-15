@@ -6,8 +6,11 @@ import br.com.prismaapi.enums.SituacaoLancamento;
 import br.com.prismaapi.enums.TipoAviso;
 import br.com.prismaapi.enums.TipoLancamento;
 import br.com.prismaapi.model.dto.lancamento.LancamentoRequestDTO;
+import br.com.prismaapi.model.entity.lancamento.Lancamento;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
+import br.com.prismaapi.repository.lancamento.LancamentoRepository;
+import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.service.lancamento.LancamentoService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Comparator;
 
 @SpringBootTest
 class DerivacaoAvisosServiceTest extends AbstractTest {
@@ -32,6 +36,12 @@ class DerivacaoAvisosServiceTest extends AbstractTest {
 
     @Autowired
     private DerivacaoAvisosService derivacaoAvisosService;
+
+    @Autowired
+    private LancamentoRepository lancamentoRepository;
+
+    @Autowired
+    private RecorrenteRepository recorrenteRepository;
 
     @Test
     void derivarTest() {
@@ -75,5 +85,33 @@ class DerivacaoAvisosServiceTest extends AbstractTest {
 
         Assertions.assertFalse(avisos.isEmpty());
         avisos.forEach(aviso -> Assertions.assertEquals("/lancamentos?editar=" + aviso.id().substring("aviso-lancamento-".length()), aviso.rota()));
+    }
+
+    @Test
+    void derivarAssinaturaMaisCaraTest() {
+        var assinatura = buscar(recorrenteRepository, recorrente -> recorrente.getDescricao().equals("Streaming"));
+        var hoje = LocalDate.now();
+        var cobrancas = lancamentoRepository.findAll()
+                .stream()
+                .filter(lancamento -> lancamento.getDescricao().equals("Streaming") && !lancamento.getData().isAfter(hoje))
+                .sorted(Comparator.comparing(Lancamento::getData).reversed())
+                .limit(2)
+                .toList();
+
+        cobrancas.getLast().setRecorrente(assinatura);
+        cobrancas.getLast().setValor(new BigDecimal("55.90"));
+        cobrancas.getFirst().setRecorrente(assinatura);
+        cobrancas.getFirst().setValor(new BigDecimal("65.90"));
+        cobrancas.getFirst().setData(hoje);
+        lancamentoRepository.saveAll(cobrancas);
+
+        var avisos = derivacaoAvisosService.derivar(hoje)
+                .stream()
+                .filter(aviso -> aviso.tipo() == TipoAviso.ASSINATURA_MAIS_CARA)
+                .toList();
+
+        Assertions.assertEquals(1, avisos.size());
+        Assertions.assertEquals(0, new BigDecimal("120.00").compareTo(avisos.getFirst().valor()));
+        Assertions.assertEquals("/planejamento/recorrentes?recorrente=" + assinatura.getId(), avisos.getFirst().rota());
     }
 }

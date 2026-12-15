@@ -38,8 +38,15 @@ public interface RecorrenteDocs {
 
                     O custo mensal normaliza cada frequência para o mês: a semanal é multiplicada por \
                     4,3452, a média real de semanas num mês, a quinzenal por 2,1726, e as demais são \
-                    divididas pelo número de meses entre uma ocorrência e outra. O custo anual é o \
-                    mensal vezes doze. Os dois contam só as despesas ativas.""")
+                    divididas pelo número de meses entre uma ocorrência e outra. Cada item traz o próprio \
+                    custo anual, e o do resumo é a soma deles. Os dois contam só as despesas ativas.
+
+                    Cada item traz as cobranças dos últimos 12 meses (os lançamentos ligados a ele e os sem \
+                    recorrente com a mesma descrição e o mesmo tipo) com o \
+                    primeiro, o menor, o maior e o valor médio. Nas assinaturas (despesas da categoria \
+                    Assinaturas) vem também a última mudança de valor, sem contar a cobrança isolada que \
+                    voltou ao normal na seguinte; `aumentos` e `aumentoAnual` somam as ativas que ficaram \
+                    mais caras.""")
     ResponseEntity<ResumoRecorrentesResponseDTO> listarRecorrentes();
 
     @PostMapping

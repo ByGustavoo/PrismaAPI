@@ -106,7 +106,7 @@ relatório HTML em `build/reports/jacoco`.
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
   produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas (a última é a `V1.5`, da agenda), e a carga que depende dela vem num arquivo novo
+  arquivo das duas pastas (a última é a `V1.6`, do aviso de assinatura), e a carga que depende dela vem num arquivo novo
   depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
   `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
   fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
@@ -528,6 +528,22 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   devolve `custoMensal` e `custoAnual` só das despesas e `receitaMensal` das receitas;
   `vencendoEmBreve`, o aviso `RECORRENTE_VENCENDO` e a previsão olham só despesas — a previsão projeta a
   receita dos meses cheios pela média dos fechados, e somar as recorrentes contaria o salário duas vezes.
+- **Raio-X das assinaturas** (PRM-74, item 4 do plano de evolução). Cada `RecorrenteResponseDTO` traz `custoAnual`
+  (`Frequencia.porAno`, a mesma conversão mensal do custo do resumo, agora no enum), `assinatura` (despesa da categoria
+  "Assinaturas", comparada pelo nome, porque as categorias são fixas e o app não as edita) e, quando há cobrança, o
+  `historico` (`HistoricoRecorrenteService`): os lançamentos ligados a ela nos últimos 12 meses, numa consulta só para
+  todas (`buscarCobrancasDasRecorrentes`, pelo índice `lancamentos_recorrente_idx`), mais os lançamentos sem recorrente
+  com a mesma descrição normalizada e o mesmo tipo (`buscarCobrancasSemRecorrente`, a regra de `RecorrentesLancadas`),
+  para quem lança a assinatura à mão também ter histórico; com primeiro, último, menor, maior,
+  médio, total e a variação do primeiro ao último. Só nas assinaturas vem `mudanca`, a última troca de valor, sem a
+  cobrança isolada que volta ao normal na seguinte (luz e água variariam todo mês, por isso o recorte por categoria,
+  decisão do usuário). O `custoAnual` do resumo passou a ser a soma dos itens, para bater com os cartões (a conta antiga,
+  mensal vezes doze, dava 2 centavos de diferença); `aumentos` e `aumentoAnual` somam as assinaturas ativas que subiram.
+  O cache continua `recorrentes`, que `@LimparCachesDeLancamento` já limpa.
+- **`ASSINATURA_MAIS_CARA`** é a assinatura ativa cuja `mudanca` foi um aumento nos últimos 30 dias (`ATENCAO`). O id
+  leva a data da mudança, para um aumento novo voltar como aviso novo; o `valor` é quanto ela passou a custar a mais
+  por ano, e a rota, `/planejamento/recorrentes?recorrente=<id>`. A `V1.6` acrescenta o tipo ao `CHECK` de
+  `tipos_aviso_desligados`.
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.

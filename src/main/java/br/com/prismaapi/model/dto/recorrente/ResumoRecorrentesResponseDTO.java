@@ -16,6 +16,12 @@ public record ResumoRecorrentesResponseDTO(
 
         BigDecimal receitaMensal,
 
-        List<RecorrenteResponseDTO> vencendoEmBreve
+        List<RecorrenteResponseDTO> vencendoEmBreve,
+
+        @Schema(description = "Assinaturas ativas que ficaram mais caras nos últimos 12 meses.")
+        Integer aumentos,
+
+        @Schema(description = "Quanto essas assinaturas passaram a custar a mais por ano.")
+        BigDecimal aumentoAnual
 
 ) {}

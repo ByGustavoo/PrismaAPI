@@ -5,6 +5,7 @@ import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.SituacaoRecorrente;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
+import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
 import br.com.prismaapi.repository.categoria.CategoriaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
@@ -38,7 +39,14 @@ class RecorrenteServiceTest extends AbstractTest {
     @Test
     void resumirTest() {
         var resumo = Assertions.assertDoesNotThrow(() -> recorrenteService.resumir());
-        Assertions.assertNotNull(resumo);
+        var custoAnual = resumo.itens()
+                .stream()
+                .filter(item -> item.tipo() == TipoRecorrente.DESPESA && item.situacao() == SituacaoRecorrente.ATIVO)
+                .map(RecorrenteResponseDTO::custoAnual)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Assertions.assertEquals(0, custoAnual.compareTo(resumo.custoAnual()));
+        Assertions.assertTrue(resumo.itens().stream().anyMatch(item -> Boolean.TRUE.equals(item.assinatura())));
     }
 
     @Test

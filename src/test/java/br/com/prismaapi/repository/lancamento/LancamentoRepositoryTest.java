@@ -54,6 +54,18 @@ class LancamentoRepositoryTest extends AbstractTest {
     }
 
     @Test
+    void buscarCobrancasDasRecorrentesTest() {
+        Assertions.assertDoesNotThrow(() -> lancamentoRepository.buscarCobrancasDasRecorrentes(List.of(UUID.randomUUID()), LocalDate.now().minusYears(1), LocalDate.now()));
+    }
+
+    @Test
+    void buscarCobrancasSemRecorrenteTest() {
+        var cobrancas = lancamentoRepository.buscarCobrancasSemRecorrente(List.of("streaming"), LocalDate.now().minusYears(1), LocalDate.now());
+
+        Assertions.assertFalse(cobrancas.isEmpty());
+    }
+
+    @Test
     void countByCartaoIdTest() {
         Assertions.assertDoesNotThrow(() -> lancamentoRepository.countByCartaoId(UUID.randomUUID()));
     }
