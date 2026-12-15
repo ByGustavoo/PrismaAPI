@@ -96,6 +96,11 @@ class LancamentoRepositoryTest extends AbstractTest {
     }
 
     @Test
+    void somarInvestidoNoPeriodoTest() {
+        Assertions.assertDoesNotThrow(() -> lancamentoRepository.somarInvestidoNoPeriodo(LocalDate.now().minusYears(1), LocalDate.now()));
+    }
+
+    @Test
     void agruparMovimentosDoTotalPorDiaTest() {
         Assertions.assertDoesNotThrow(() -> lancamentoRepository.agruparMovimentosDoTotalPorDia(LocalDate.now().minusYears(1), LocalDate.now().plusMonths(1), LocalDate.now()));
     }

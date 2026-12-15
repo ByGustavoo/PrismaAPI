@@ -146,6 +146,27 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, UUID>, J
                                                               @Param("hoje") LocalDate hoje);
 
     @Query("""
+            SELECT SUM(CASE
+                           WHEN conta.situacao = br.com.prismaapi.enums.Situacao.ATIVO
+                            AND conta.incluirNoTotal = TRUE
+                            AND (destino IS NULL OR destino.situacao <> br.com.prismaapi.enums.Situacao.ATIVO OR destino.incluirNoTotal = FALSE)
+                           THEN lancamento.valor
+                           WHEN destino.situacao = br.com.prismaapi.enums.Situacao.ATIVO
+                            AND destino.incluirNoTotal = TRUE
+                            AND (conta IS NULL OR conta.situacao <> br.com.prismaapi.enums.Situacao.ATIVO OR conta.incluirNoTotal = FALSE)
+                           THEN -lancamento.valor
+                           ELSE 0
+                       END)
+            FROM Lancamento lancamento
+            LEFT JOIN lancamento.conta conta
+            LEFT JOIN lancamento.contaDestino destino
+            WHERE lancamento.tipo = br.com.prismaapi.enums.TipoLancamento.TRANSFERENCIA
+              AND lancamento.data BETWEEN :inicio AND :fim
+            """)
+    BigDecimal somarInvestidoNoPeriodo(@Param("inicio") LocalDate inicio,
+                                       @Param("fim") LocalDate fim);
+
+    @Query("""
             SELECT new br.com.prismaapi.model.dto.dashboard.projection.ValorPorDataProjecao(
                        lancamento.dataPagamentoFatura,
                        SUM(lancamento.valor))

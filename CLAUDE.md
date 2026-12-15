@@ -544,6 +544,13 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   leva a data da mudança, para um aumento novo voltar como aviso novo; o `valor` é quanto ela passou a custar a mais
   por ano, e a rota, `/planejamento/recorrentes?recorrente=<id>`. A `V1.6` acrescenta o tipo ao `CHECK` de
   `tipos_aviso_desligados`.
+- **`RelatorioResponseDTO.investidoNoPeriodo` é o líquido das transferências que cruzam a fronteira do saldo total no
+  período** (PRM-75, o "Mapa do dinheiro" do PrismaWeb): as que saem de uma conta ativa do total para fora dele (inclusive o
+  aporte com conta, que não tem destino) menos as que voltam (o resgate com conta, que não tem origem), pela mesma regra de
+  fronteira do `agruparMovimentosDoTotalPorDia` (`LancamentoRepository.somarInvestidoNoPeriodo`). Transferência entre contas
+  do total não conta, e o aporte "fora do Prisma", sem conta, não gera lançamento. Como receitas e despesas do relatório, ele
+  conta o período inteiro, em qualquer situação. Negativo quando foi mais resgatado que aportado; o PrismaWeb o leva para a
+  esquerda do mapa como "Resgatado". O cache continua `relatorios`, que lançamento, conta e investimento já limpam.
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.

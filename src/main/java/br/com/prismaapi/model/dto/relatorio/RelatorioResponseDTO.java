@@ -26,6 +26,9 @@ public record RelatorioResponseDTO(
 
         BigDecimal resultado,
 
+        @Schema(description = "Transferências que saíram do saldo total menos as que voltaram para ele no período. Negativo quando foi mais resgatado que aportado.")
+        BigDecimal investidoNoPeriodo,
+
         VariacaoResponseDTO variacaoReceitas,
 
         VariacaoResponseDTO variacaoDespesas,
