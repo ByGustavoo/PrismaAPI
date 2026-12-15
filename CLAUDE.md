@@ -72,9 +72,9 @@ src/test/resources/
   db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
-São 19 recursos sob `/v1`, com 68 endpoints no total: `agenda`, `avisos`, `cartoes`, `categorias`,
+São 20 recursos sob `/v1`, com 69 endpoints no total: `agenda`, `avisos`, `cartoes`, `categorias`,
 `compras-parceladas`, `contas`, `dashboard`, `faturas`, `investimentos`,
-`lancamentos`, `limite-gastos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
+`lancamentos`, `limite-gastos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `retrospectivas`, `simulacoes`, `sistema` e `telas`. O
 esquema tem 17 tabelas, todas em `prisma`.
 
 ## Comandos
@@ -201,7 +201,7 @@ relatório HTML em `build/reports/jacoco`.
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
 - Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
-- **O `collection.json` cobre os 68 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
+- **O `collection.json` cobre os 69 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
   confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
   novo entram nele no mesmo trabalho
 - **Corpo que não é JSON responde `415`**, pelo `HttpMediaTypeNotSupportedException` do handler
@@ -551,6 +551,16 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   do total não conta, e o aporte "fora do Prisma", sem conta, não gera lançamento. Como receitas e despesas do relatório, ele
   conta o período inteiro, em qualquer situação. Negativo quando foi mais resgatado que aportado; o PrismaWeb o leva para a
   esquerda do mapa como "Resgatado". O cache continua `relatorios`, que lançamento, conta e investimento já limpam.
+- **`GET /v1/retrospectivas/{ano}` conta o ano em blocos, um por cena da Retrospectiva do PrismaWeb** (PRM-76,
+  `RetrospectivaService`): números do ano (`resumirPeriodos`, com a comparação só quando o ano anterior tem lançamentos nos
+  mesmos meses), cada mês com o que entrou e saiu e o saldo e o patrimônio no fim dele (`SaldoService.linhaDoSaldo` e
+  `InvestimentoService.evolucaoNosMeses`), o melhor mês entre os fechados, as categorias de despesa, o dia mais caro com as
+  despesas dele (`buscarDespesasDoDia`), as compras parceladas cuja última parcela caiu no ano e as metas marcadas como compradas
+  nele (`findBySituacaoAndDataAtualizacaoBetween...`, pela data de atualização, que é quando a situação mudou), e o patrimônio
+  do fim do ano anterior ao de hoje. No ano corrente a conta vai até hoje. Com menos de três meses de lançamentos os blocos vêm
+  omitidos e só `mesesComLancamentos` diz por quê; ano que ainda não começou responde `400` (`RequisicaoInvalidaException`).
+  O cache `retrospectivas` é limpo pelas anotações de lançamento, conta, cartão, fatura (inclui compra parcelada),
+  investimento e meta.
 - `RecorrenteService` devolve `proximoVencimento` avançado pela frequência até hoje
   (`Frequencia.ocorrenciaDesde`, a mesma conta da previsão, do aviso e do lançador); o banco guarda a
   data informada.

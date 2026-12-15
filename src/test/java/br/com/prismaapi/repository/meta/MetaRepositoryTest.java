@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.time.OffsetDateTime;
+
 @SpringBootTest
 class MetaRepositoryTest extends AbstractTest {
 
@@ -17,5 +19,10 @@ class MetaRepositoryTest extends AbstractTest {
     @Test
     void findAllTest() {
         Assertions.assertDoesNotThrow(() -> metaRepository.findAll(MetaSpecification.filtrar(new FiltroMetaRequestDTO(SituacaoMeta.ACOMPANHANDO, "Notebook"))));
+    }
+
+    @Test
+    void findBySituacaoAndDataAtualizacaoBetweenOrderByDataAtualizacaoAscTest() {
+        Assertions.assertDoesNotThrow(() -> metaRepository.findBySituacaoAndDataAtualizacaoBetweenOrderByDataAtualizacaoAsc(SituacaoMeta.COMPRADA, OffsetDateTime.now().minusYears(1), OffsetDateTime.now()));
     }
 }

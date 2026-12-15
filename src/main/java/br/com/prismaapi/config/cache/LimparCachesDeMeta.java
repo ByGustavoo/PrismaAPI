@@ -9,5 +9,5 @@ import java.lang.annotation.Target;
 
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@CacheEvict(value = {"avisos", "metas"}, allEntries = true)
+@CacheEvict(value = {"avisos", "metas", "retrospectivas"}, allEntries = true)
 public @interface LimparCachesDeMeta {}

@@ -86,6 +86,11 @@ class LancamentoRepositoryTest extends AbstractTest {
     }
 
     @Test
+    void buscarDespesasDoDiaTest() {
+        Assertions.assertDoesNotThrow(() -> lancamentoRepository.buscarDespesasDoDia(LocalDate.now().minusDays(5)));
+    }
+
+    @Test
     void agruparPorCategoriaTest() {
         Assertions.assertDoesNotThrow(() -> lancamentoRepository.agruparPorCategoria(TipoLancamento.RECEITA, LocalDate.now().minusMonths(1), LocalDate.now()));
     }
