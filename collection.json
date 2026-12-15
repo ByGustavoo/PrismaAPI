@@ -2603,6 +2603,38 @@
             ]
         },
         {
+            "name": "Agenda",
+            "item": [
+                {
+                    "name": "Buscar agenda",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/agenda",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "agenda"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Simulações",
             "item": [
                 {

@@ -11,6 +11,7 @@ public enum Tela {
     FATURAS,
     PARCELAMENTOS,
     METAS,
+    AGENDA,
     ORCAMENTO,
     PREVISAO,
     SIMULACAO_COMPRA,

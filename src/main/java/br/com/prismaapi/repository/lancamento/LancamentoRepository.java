@@ -283,6 +283,31 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, UUID>, J
             SELECT lancamento
             FROM Lancamento lancamento
             LEFT JOIN FETCH lancamento.conta
+            LEFT JOIN FETCH lancamento.contaDestino
+            LEFT JOIN FETCH lancamento.parcelaPaga pagamento
+            LEFT JOIN FETCH pagamento.compraParcelada compra
+            LEFT JOIN FETCH compra.cartao
+            WHERE lancamento.situacao = br.com.prismaapi.enums.SituacaoLancamento.PAGO
+              AND lancamento.cartao IS NULL
+              AND lancamento.data BETWEEN :inicio AND :fim
+            """)
+    List<Lancamento> buscarPagosForaDoCartaoEntre(@Param("inicio") LocalDate inicio,
+                                                  @Param("fim") LocalDate fim);
+
+    @Query("""
+            SELECT lancamento
+            FROM Lancamento lancamento
+            JOIN FETCH lancamento.cartao
+            JOIN FETCH lancamento.contaPagamentoFatura
+            WHERE lancamento.dataPagamentoFatura BETWEEN :inicio AND :fim
+            """)
+    List<Lancamento> buscarPagosNaFaturaEntre(@Param("inicio") LocalDate inicio,
+                                              @Param("fim") LocalDate fim);
+
+    @Query("""
+            SELECT lancamento
+            FROM Lancamento lancamento
+            LEFT JOIN FETCH lancamento.conta
             LEFT JOIN FETCH lancamento.cartao
             LEFT JOIN FETCH lancamento.contaDestino
             WHERE lancamento.data BETWEEN :inicio AND :fim

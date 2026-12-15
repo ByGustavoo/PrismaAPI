@@ -98,11 +98,12 @@ fica em `http://localhost:9017/PrismaAPI/swagger-ui.html`.
 
 ## 🔌 API
 
-São 18 recursos sob `/PrismaAPI/v1`, com 67 endpoints. Cada um é documentado no Swagger pela
+São 19 recursos sob `/PrismaAPI/v1`, com 68 endpoints. Cada um é documentado no Swagger pela
 interface `<Recurso>Docs`.
 
 | Recurso | Endpoints | O que faz |
 |---|---|---|
+| `/agenda` | 1 | Saldo e movimentos de cada dia do mês, com o dia de menor saldo |
 | `/avisos` | 8 | Avisos derivados dos dados, leitura, adiamento e preferências |
 | `/cartoes` | 4 | Cartões de crédito, débito e vale |
 | `/categorias` | 1 | Catálogo fixo de categorias de receita e despesa |

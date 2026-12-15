@@ -72,7 +72,7 @@ src/test/resources/
   db/test/         V1.2__PopularBanco.sql, dados de exemplo aplicados só no perfil test
 ```
 
-São 18 recursos sob `/v1`, com 67 endpoints no total: `avisos`, `cartoes`, `categorias`,
+São 19 recursos sob `/v1`, com 68 endpoints no total: `agenda`, `avisos`, `cartoes`, `categorias`,
 `compras-parceladas`, `contas`, `dashboard`, `faturas`, `investimentos`,
 `lancamentos`, `limite-gastos`, `metas`, `orcamentos`, `previsao`, `recorrentes`, `relatorios`, `simulacoes`, `sistema` e `telas`. O
 esquema tem 17 tabelas, todas em `prisma`.
@@ -106,7 +106,7 @@ relatório HTML em `build/reports/jacoco`.
   que roda. Aponte as variáveis para um banco próprio, nunca para o de dev, que não conhece a `V1.2`.
   **As versões de `db/migration` e `db/test` formam uma sequência só**: a `V1.0` e a `V1.1` são de
   produção e a `V1.2` é a carga de teste. Migração nova de produção leva o número seguinte ao último
-  arquivo das duas pastas (a última é a `V1.4`, do limite de gastos), e a carga que depende dela vem num arquivo novo
+  arquivo das duas pastas (a última é a `V1.5`, da agenda), e a carga que depende dela vem num arquivo novo
   depois — renumerar a `V1.2` obrigaria a recriar todo banco que já a aplicou. O perfil `test` leva
   `spring.flyway.out-of-order: true`, porque num banco que o `dev` já levou adiante uma carga de teste
   fica pendente abaixo da última aplicada, e sem isso o Flyway recusa o banco.
@@ -201,7 +201,7 @@ relatório HTML em `build/reports/jacoco`.
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
 - Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
-- **O `collection.json` cobre os 67 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
+- **O `collection.json` cobre os 68 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
   confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
   novo entram nele no mesmo trabalho
 - **Corpo que não é JSON responde `415`**, pelo `HttpMediaTypeNotSupportedException` do handler
@@ -449,7 +449,7 @@ mudar um sem os outros quebra rotas, migrations ou logs:
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
   lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
-  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das quinze opções do enum
+  que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das dezesseis opções do enum
   `Tela` — Dashboard e Configurações não entram, porque nunca ficam ocultos. O `PUT` substitui a lista
   inteira (repetidas contam uma vez) e o `GET` devolve na ordem do enum, que é a ordem do menu; o cache é
   `telas-ocultas`. É só preferência de navegação: o servidor não esconde nada por causa dela. Quem tira
@@ -475,6 +475,24 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   meses seguintes em que ela caberia. Sem `valorAVista`, a conta é a de uma compra de valor zero, e o
   PrismaWeb a usa para mostrar quanto cabe antes de haver um preço. O horizonte da previsão foi a 36 meses para caber 24 parcelas mais
   essa espera. A resposta usa o cache `previsao`, então tudo que limpa a previsão limpa a simulação.
+- **`GET /v1/agenda?mes=` devolve o saldo e os movimentos de cada dia do mês** (`AgendaService`, com os movimentos
+  montados pelo `EventosAgendaService`). O saldo do dia é o do dia anterior mais a soma dos eventos dele, então a
+  conta que a tela mostra sempre fecha, e o fim do mês corrente é o mesmo `saldoFinal` do resto do mês da previsão
+  quando não há gasto variável. Até hoje valem os `PAGO` das contas do total e os pagamentos de fatura; de
+  hoje em diante, os lançamentos em aberto, as recorrentes sem lançamento e as faturas no vencimento. O que está
+  atrasado pesa hoje, com a data original em `dataOriginal`. Fatura `VENCIDA` fica de fora, como no resto do app.
+  - **O cartão aparece uma vez só, na fatura**: compra no crédito, parcela e recorrente no crédito não viram evento
+    próprio. A recorrente ainda sem lançamento soma no valor da fatura e vem à parte em `recorrentesPrevistas`.
+    No passado, as despesas geradas pelas parcelas e as compras pagas juntas viram um evento por fatura e data; uma
+    parcela paga sozinha aparece com o nome dela.
+  - O gasto variável não tem dia certo: fica fora dos saldos e vem em `gastoVariavelMedio`. `menorSaldo.situacao` é
+    `NEGATIVO` abaixo de zero, `APERTADO` abaixo desse gasto médio e `TRANQUILO` no resto, e no mês corrente o menor
+    saldo só olha de hoje em diante.
+  - A resposta usa o cache `previsao`, como a simulação: tudo que limpa um limpa o outro.
+- **O aviso `DIA_NEGATIVO_PREVISTO` é o primeiro dia da agenda com saldo abaixo de zero**
+  (`AgendaService.primeiroDiaNegativo`), até o fim do mês seguinte, ou só até o fim deste quando não há receita
+  recorrente, porque sem o salário cadastrado todo mês futuro ficaria negativo. Com o saldo de hoje já negativo ele
+  não aparece. A rota é `/planejamento/agenda?dia=<data>`.
 - `PrevisaoService` projeta o resto do mês corrente e os meses cheios a partir das médias dos três meses
   fechados, contando recorrentes para trás e para frente de `proximoVencimento`
   (`Frequencia.ocorrenciaAnterior`).

@@ -24,6 +24,7 @@ import br.com.prismaapi.repository.investimento.InvestimentoRepository;
 import br.com.prismaapi.repository.lancamento.LancamentoRepository;
 import br.com.prismaapi.repository.metapreco.MetaPrecoRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
+import br.com.prismaapi.service.agenda.AgendaService;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.service.orcamento.OrcamentoService;
 import br.com.prismaapi.service.previsao.PrevisaoService;
@@ -53,6 +54,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class DerivacaoAvisosService {
 
+    private final AgendaService agendaService;
     private final FaturaService faturaService;
     private final PrevisaoService previsaoService;
     private final CartaoRepository cartaoRepository;
@@ -76,6 +78,7 @@ public class DerivacaoAvisosService {
         avisos.addAll(lancamentosEmAberto(hoje, preferencias));
         if (!desligados.contains(TipoAviso.RECORRENTE_VENCENDO)) avisos.addAll(recorrentesVencendo(hoje, preferencias));
         if (!desligados.contains(TipoAviso.ORCAMENTO_NO_LIMITE)) avisos.addAll(orcamentosNoLimite(hoje));
+        if (!desligados.contains(TipoAviso.DIA_NEGATIVO_PREVISTO)) diaNegativoPrevisto(hoje).ifPresent(avisos::add);
         if (!desligados.contains(TipoAviso.SALDO_NEGATIVO_PREVISTO)) saldoNegativoPrevisto(hoje).ifPresent(avisos::add);
         if (!desligados.contains(TipoAviso.INVESTIMENTO_DESATUALIZADO)) avisos.addAll(investimentosSemAtualizacao(hoje, preferencias));
         if (!desligados.contains(TipoAviso.META_SEM_PRECO)) avisos.addAll(metasSemPreco(hoje, preferencias));
@@ -166,6 +169,19 @@ public class DerivacaoAvisosService {
                         null,
                         "/planejamento/orcamento"))
                 .toList();
+    }
+
+    private Optional<AvisoResponseDTO> diaNegativoPrevisto(LocalDate hoje) {
+        return agendaService.primeiroDiaNegativo(hoje)
+                .map(dia -> novo(
+                        "aviso-dia-negativo-previsto",
+                        TipoAviso.DIA_NEGATIVO_PREVISTO,
+                        dia.data().isAfter(hoje.plusDays(7)) ? SeveridadeAviso.ATENCAO : SeveridadeAviso.CRITICO,
+                        "Vai faltar dinheiro no dia " + dia.data().format(DateTimeFormatter.ofPattern("dd/MM")),
+                        "Faltam " + reais(dia.saldo().negate()) + " para pagar o que vence até lá — " + maiuscula(prazo(hoje, dia.data())),
+                        dia.data(),
+                        null,
+                        "/planejamento/agenda?dia=" + dia.data()));
     }
 
     private Optional<AvisoResponseDTO> saldoNegativoPrevisto(LocalDate hoje) {
