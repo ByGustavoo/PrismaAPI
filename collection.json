@@ -2635,6 +2635,39 @@
             ]
         },
         {
+            "name": "Retrospectivas",
+            "item": [
+                {
+                    "name": "Buscar retrospectiva",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/retrospectivas/2026",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "retrospectivas",
+                                "2026"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Simulações",
             "item": [
                 {

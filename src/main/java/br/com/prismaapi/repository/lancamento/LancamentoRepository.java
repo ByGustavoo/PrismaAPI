@@ -91,6 +91,16 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, UUID>, J
                                                                  @Param("fim") LocalDate fim);
 
     @Query("""
+            SELECT lancamento
+            FROM Lancamento lancamento
+            LEFT JOIN FETCH lancamento.categoria
+            WHERE lancamento.tipo = br.com.prismaapi.enums.TipoLancamento.DESPESA
+              AND lancamento.data = :data
+            ORDER BY lancamento.valor DESC, lancamento.descricao ASC
+            """)
+    List<Lancamento> buscarDespesasDoDia(@Param("data") LocalDate data);
+
+    @Query("""
             SELECT new br.com.prismaapi.model.dto.dashboard.projection.GastoCategoriaProjecao(
                        categoria,
                        SUM(lancamento.valor))

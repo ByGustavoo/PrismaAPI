@@ -9,5 +9,5 @@ import java.lang.annotation.Target;
 
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@CacheEvict(value = {"avisos", "cartoes", "compras-parceladas", "contas", "dashboard", "faturas", "lancamentos", "previsao", "recorrentes", "relatorios"}, allEntries = true)
+@CacheEvict(value = {"avisos", "cartoes", "compras-parceladas", "contas", "dashboard", "faturas", "lancamentos", "previsao", "recorrentes", "relatorios", "retrospectivas"}, allEntries = true)
 public @interface LimparCachesDeCartao {}
