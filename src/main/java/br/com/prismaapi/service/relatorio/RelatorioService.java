@@ -72,6 +72,7 @@ public class RelatorioService {
                 receitas,
                 despesas,
                 receitas.subtract(despesas),
+                investidoNoPeriodo(dataInicial, dataFinal),
                 VariacaoResponseDTO.entre(receitas, ValorUtil.dinheiro(resumo.receitasAnteriores())),
                 VariacaoResponseDTO.entre(despesas, ValorUtil.dinheiro(resumo.despesasAnteriores())),
                 resumo.quantidade().intValue(),
@@ -81,6 +82,10 @@ public class RelatorioService {
                 despesasPorOrigem(dataInicial, dataFinal, despesas),
                 saldos(baldes, linhaDoSaldo),
                 patrimonio(mesesDoPatrimonio, linhaDoSaldo, hoje));
+    }
+
+    private BigDecimal investidoNoPeriodo(LocalDate inicio, LocalDate fim) {
+        return ValorUtil.dinheiro(ValorUtil.zeroSeNulo(lancamentoRepository.somarInvestidoNoPeriodo(inicio, fim)));
     }
 
     private List<BaldeRelatorio> baldes(LocalDate inicio, LocalDate fim, long dias) {
