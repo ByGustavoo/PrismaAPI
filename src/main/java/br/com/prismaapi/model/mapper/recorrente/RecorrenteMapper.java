@@ -3,6 +3,7 @@ package br.com.prismaapi.model.mapper.recorrente;
 import br.com.prismaapi.enums.Frequencia;
 import br.com.prismaapi.enums.TipoRecorrente;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
+import br.com.prismaapi.model.dto.recorrente.HistoricoRecorrenteResponseDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -14,6 +15,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -23,7 +25,10 @@ public interface RecorrenteMapper {
     @Mapping(target = "idOrigem", expression = "java(idOrigem(recorrente))")
     @Mapping(target = "nomeOrigem", expression = "java(nomeOrigem(recorrente))")
     @Mapping(target = "proximoVencimento", source = "proximoVencimento")
-    RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate proximoVencimento);
+    @Mapping(target = "assinatura", source = "assinatura")
+    @Mapping(target = "custoAnual", source = "custoAnual")
+    @Mapping(target = "historico", source = "historico")
+    RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate proximoVencimento, Boolean assinatura, BigDecimal custoAnual, HistoricoRecorrenteResponseDTO historico);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCriacao", ignore = true)

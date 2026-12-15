@@ -6,6 +6,8 @@ import br.com.prismaapi.model.dto.dashboard.projection.GastoCategoriaProjecao;
 import br.com.prismaapi.model.dto.dashboard.projection.MovimentoDiarioProjecao;
 import br.com.prismaapi.model.dto.dashboard.projection.ResumoDoPeriodoProjecao;
 import br.com.prismaapi.model.dto.dashboard.projection.ValorPorDataProjecao;
+import br.com.prismaapi.model.dto.recorrente.projection.CobrancaRecorrenteProjecao;
+import br.com.prismaapi.model.dto.recorrente.projection.CobrancaSemRecorrenteProjecao;
 import br.com.prismaapi.model.dto.relatorio.projection.GastoOrigemProjecao;
 import br.com.prismaapi.model.entity.conta.Conta;
 import br.com.prismaapi.model.entity.lancamento.Lancamento;
@@ -314,4 +316,35 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, UUID>, J
             """)
     List<Lancamento> buscarComOrigemEntre(@Param("inicio") LocalDate inicio,
                                           @Param("fim") LocalDate fim);
+
+    @Query("""
+            SELECT new br.com.prismaapi.model.dto.recorrente.projection.CobrancaRecorrenteProjecao(
+                       lancamento.recorrente.id,
+                       lancamento.data,
+                       lancamento.valor)
+            FROM Lancamento lancamento
+            WHERE lancamento.recorrente.id IN :idsRecorrentes
+              AND lancamento.data BETWEEN :inicio AND :fim
+            ORDER BY lancamento.data ASC, lancamento.dataCriacao ASC
+            """)
+    List<CobrancaRecorrenteProjecao> buscarCobrancasDasRecorrentes(@Param("idsRecorrentes") Collection<UUID> idsRecorrentes,
+                                                                   @Param("inicio") LocalDate inicio,
+                                                                   @Param("fim") LocalDate fim);
+
+    @Query("""
+            SELECT new br.com.prismaapi.model.dto.recorrente.projection.CobrancaSemRecorrenteProjecao(
+                       lancamento.descricao,
+                       lancamento.tipo,
+                       lancamento.data,
+                       lancamento.valor)
+            FROM Lancamento lancamento
+            WHERE lancamento.recorrente IS NULL
+              AND lancamento.tipo <> br.com.prismaapi.enums.TipoLancamento.TRANSFERENCIA
+              AND LOWER(TRIM(lancamento.descricao)) IN :descricoes
+              AND lancamento.data BETWEEN :inicio AND :fim
+            ORDER BY lancamento.data ASC, lancamento.dataCriacao ASC
+            """)
+    List<CobrancaSemRecorrenteProjecao> buscarCobrancasSemRecorrente(@Param("descricoes") Collection<String> descricoes,
+                                                                     @Param("inicio") LocalDate inicio,
+                                                                     @Param("fim") LocalDate fim);
 }

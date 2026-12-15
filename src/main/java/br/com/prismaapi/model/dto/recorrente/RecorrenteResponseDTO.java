@@ -39,6 +39,16 @@ public record RecorrenteResponseDTO(
         Boolean lancarAutomaticamente,
 
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        String observacoes
+        String observacoes,
+
+        @Schema(description = "Despesa da categoria Assinaturas: só nela o aumento de valor é acompanhado.")
+        Boolean assinatura,
+
+        @Schema(description = "Valor por mês, com a frequência convertida, vezes 12.")
+        BigDecimal custoAnual,
+
+        @Schema(description = "Omitido quando não há cobrança nos últimos 12 meses.")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        HistoricoRecorrenteResponseDTO historico
 
 ) {}

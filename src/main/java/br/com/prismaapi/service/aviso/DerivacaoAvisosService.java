@@ -14,6 +14,8 @@ import br.com.prismaapi.model.dto.aviso.AvisoResponseDTO;
 import br.com.prismaapi.model.dto.aviso.PreferenciasAvisosResponseDTO;
 import br.com.prismaapi.model.dto.fatura.FaturaCartaoResponseDTO;
 import br.com.prismaapi.model.dto.orcamento.ConsumoOrcamentoResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.HistoricoRecorrenteResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.MudancaPrecoRecorrenteResponseDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrentesLancadas;
 import br.com.prismaapi.model.entity.cartao.Cartao;
 import br.com.prismaapi.model.entity.investimento.Investimento;
@@ -28,6 +30,7 @@ import br.com.prismaapi.service.agenda.AgendaService;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.service.orcamento.OrcamentoService;
 import br.com.prismaapi.service.previsao.PrevisaoService;
+import br.com.prismaapi.service.recorrente.HistoricoRecorrenteService;
 import br.com.prismaapi.util.TextoUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
@@ -64,7 +67,9 @@ public class DerivacaoAvisosService {
     private final RecorrenteRepository recorrenteRepository;
     private final InvestimentoRepository investimentoRepository;
     private final PreferenciasAvisosService preferenciasAvisosService;
+    private final HistoricoRecorrenteService historicoRecorrenteService;
     private static final BigDecimal LIMITE_CRITICO = new BigDecimal("0.9");
+    private static final int DIAS_DO_AVISO_DE_AUMENTO = 30;
     private static final DateTimeFormatter NOME_DO_MES = DateTimeFormatter.ofPattern("MMMM", TextoUtil.PT_BR);
     private static final String PREFIXO_REAIS = "R$ ";
 
@@ -82,6 +87,7 @@ public class DerivacaoAvisosService {
         if (!desligados.contains(TipoAviso.SALDO_NEGATIVO_PREVISTO)) saldoNegativoPrevisto(hoje).ifPresent(avisos::add);
         if (!desligados.contains(TipoAviso.INVESTIMENTO_DESATUALIZADO)) avisos.addAll(investimentosSemAtualizacao(hoje, preferencias));
         if (!desligados.contains(TipoAviso.META_SEM_PRECO)) avisos.addAll(metasSemPreco(hoje, preferencias));
+        if (!desligados.contains(TipoAviso.ASSINATURA_MAIS_CARA)) avisos.addAll(assinaturasMaisCaras(hoje));
 
         return ordenar(avisos, desligados);
     }
@@ -232,6 +238,44 @@ public class DerivacaoAvisosService {
                 .toList();
     }
 
+    private List<AvisoResponseDTO> assinaturasMaisCaras(LocalDate hoje) {
+        var assinaturas = recorrenteRepository.buscarComOrigemECategoria()
+                .stream()
+                .filter(recorrente -> recorrente.getSituacao() == SituacaoRecorrente.ATIVO)
+                .filter(historicoRecorrenteService::ehAssinatura)
+                .toList();
+        var historicos = historicoRecorrenteService.montar(assinaturas, hoje);
+
+        return assinaturas.stream()
+                .map(assinatura -> avisoDaAssinatura(assinatura, historicos.get(assinatura.getId()), hoje))
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    private Optional<AvisoResponseDTO> avisoDaAssinatura(Recorrente assinatura, HistoricoRecorrenteResponseDTO historico, LocalDate hoje) {
+        var mudanca = historico != null ? historico.mudanca() : null;
+
+        if (mudanca == null || mudanca.diferenca().signum() <= 0 || mudanca.data().isBefore(hoje.minusDays(DIAS_DO_AVISO_DE_AUMENTO))) {
+            return Optional.empty();
+        }
+
+        return Optional.of(novo(
+                "aviso-assinatura-" + assinatura.getId() + "-" + mudanca.data(),
+                TipoAviso.ASSINATURA_MAIS_CARA,
+                SeveridadeAviso.ATENCAO,
+                assinatura.getDescricao(),
+                descricaoDaAssinatura(mudanca, hoje),
+                mudanca.data(),
+                assinatura.getFrequencia().porAno(mudanca.diferenca()),
+                "/planejamento/recorrentes?recorrente=" + assinatura.getId()));
+    }
+
+    private String descricaoDaAssinatura(MudancaPrecoRecorrenteResponseDTO mudanca, LocalDate hoje) {
+        var percentual = mudanca.percentual() != null ? " (" + decimal(mudanca.percentual().setScale(1, RoundingMode.HALF_UP)) + "%)" : "";
+
+        return "Assinatura mais cara — Subiu " + reaisComCentavos(mudanca.diferenca()) + percentual + " em " + maiuscula(nomeDoMes(YearMonth.from(mudanca.data()), YearMonth.from(hoje)));
+    }
+
     private AvisoResponseDTO avisoDoLimite(Cartao cartao, Map<UUID, BigDecimal> limitesComprometidos, LocalDate hoje) {
         var limite = cartao.getLimiteCredito();
         var comprometido = limitesComprometidos.get(cartao.getId());
@@ -356,6 +400,21 @@ public class DerivacaoAvisosService {
         formato.setRoundingMode(RoundingMode.HALF_UP);
 
         return PREFIXO_REAIS + formato.format(valor);
+    }
+
+    private String reaisComCentavos(BigDecimal valor) {
+        var formato = NumberFormat.getNumberInstance(TextoUtil.PT_BR);
+        formato.setMinimumFractionDigits(2);
+        formato.setMaximumFractionDigits(2);
+
+        return PREFIXO_REAIS + formato.format(valor);
+    }
+
+    private String decimal(BigDecimal valor) {
+        var formato = NumberFormat.getNumberInstance(TextoUtil.PT_BR);
+        formato.setMaximumFractionDigits(1);
+
+        return formato.format(valor);
     }
 
     private BigDecimal percentual(BigDecimal parte, BigDecimal total) {

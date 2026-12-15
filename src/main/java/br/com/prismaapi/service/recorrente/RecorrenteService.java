@@ -11,6 +11,8 @@ import br.com.prismaapi.exceptions.OrigemInexistenteException;
 import br.com.prismaapi.exceptions.RecorrenteNaoEncontradaException;
 import br.com.prismaapi.model.dto.lancamento.OrigemLancamento;
 import br.com.prismaapi.model.dto.lancamento.VinculosLancamento;
+import br.com.prismaapi.model.dto.recorrente.HistoricoRecorrenteResponseDTO;
+import br.com.prismaapi.model.dto.recorrente.MudancaPrecoRecorrenteResponseDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteRequestDTO;
 import br.com.prismaapi.model.dto.recorrente.RecorrenteResponseDTO;
 import br.com.prismaapi.model.dto.recorrente.ResumoRecorrentesResponseDTO;
@@ -23,6 +25,7 @@ import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.recorrente.RecorrenteRepository;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.util.TextoUtil;
+import br.com.prismaapi.util.ValorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -34,6 +37,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -47,6 +52,7 @@ public class RecorrenteService {
     private final CategoriaService categoriaService;
     private final RecorrenteRepository recorrenteRepository;
     private final LancamentoRecorrenteService lancamentoRecorrenteService;
+    private final HistoricoRecorrenteService historicoRecorrenteService;
 
     @Cacheable("recorrentes")
     @Transactional(readOnly = true)
@@ -54,14 +60,16 @@ public class RecorrenteService {
         log.info("Resumindo as recorrentes...");
         var hoje = LocalDate.now();
         var recorrentes = listarOrdenadas(hoje);
-        var custoMensal = somarPorMes(recorrentes, TipoRecorrente.DESPESA);
+        var aumentos = aumentosDasAssinaturas(recorrentes);
 
         return new ResumoRecorrentesResponseDTO(
                 recorrentes,
-                custoMensal,
-                custoMensal.multiply(BigDecimal.valueOf(12)),
+                somarPorMes(recorrentes, TipoRecorrente.DESPESA),
+                somarCustoAnual(recorrentes),
                 somarPorMes(recorrentes, TipoRecorrente.RECEITA),
-                vencendoEmBreve(recorrentes, hoje));
+                vencendoEmBreve(recorrentes, hoje),
+                aumentos.size(),
+                ValorUtil.somarEmReais(aumentos.stream()));
     }
 
     @Transactional
@@ -78,7 +86,7 @@ public class RecorrenteService {
         recorrenteRepository.save(recorrente);
         lancamentoRecorrenteService.lancar(recorrente, hoje);
 
-        return toDTO(recorrente, hoje);
+        return toDTO(recorrente, hoje, historicoRecorrenteService.montar(List.of(recorrente), hoje));
     }
 
     @Transactional
@@ -95,7 +103,7 @@ public class RecorrenteService {
         prepararLancamentoAutomatico(recorrente, hoje);
         lancamentoRecorrenteService.lancar(recorrente, hoje);
 
-        return toDTO(recorrente, hoje);
+        return toDTO(recorrente, hoje, historicoRecorrenteService.montar(List.of(recorrente), hoje));
     }
 
     @Transactional
@@ -128,17 +136,24 @@ public class RecorrenteService {
     }
 
     private List<RecorrenteResponseDTO> listarOrdenadas(LocalDate hoje) {
-        return recorrenteRepository.buscarComOrigemECategoria()
-                .stream()
-                .map(recorrente -> toDTO(recorrente, hoje))
+        var recorrentes = recorrenteRepository.buscarComOrigemECategoria();
+        var historicos = historicoRecorrenteService.montar(recorrentes, hoje);
+
+        return recorrentes.stream()
+                .map(recorrente -> toDTO(recorrente, hoje, historicos))
                 .sorted(Comparator.comparing((RecorrenteResponseDTO recorrente) -> recorrente.situacao() != SituacaoRecorrente.ATIVO)
                         .thenComparing(RecorrenteResponseDTO::proximoVencimento)
                         .thenComparing(RecorrenteResponseDTO::descricao, TextoUtil.ORDEM_ALFABETICA))
                 .toList();
     }
 
-    private RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate hoje) {
-        return recorrenteMapper.toDTO(recorrente, vencimentoAPartirDe(recorrente, hoje));
+    private RecorrenteResponseDTO toDTO(Recorrente recorrente, LocalDate hoje, Map<UUID, HistoricoRecorrenteResponseDTO> historicos) {
+        return recorrenteMapper.toDTO(
+                recorrente,
+                vencimentoAPartirDe(recorrente, hoje),
+                historicoRecorrenteService.ehAssinatura(recorrente),
+                recorrente.getFrequencia().porAno(recorrente.getValor()),
+                historicos.get(recorrente.getId()));
     }
 
     private VinculosLancamento vinculos(RecorrenteRequestDTO recorrenteRequestDTO) {
@@ -200,26 +215,26 @@ public class RecorrenteService {
     private BigDecimal somarPorMes(List<RecorrenteResponseDTO> recorrentes, TipoRecorrente tipo) {
         return recorrentes.stream()
                 .filter(recorrente -> ativa(recorrente, tipo))
-                .map(this::valorPorMes)
+                .map(recorrente -> recorrente.frequencia().porMes(recorrente.valor()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal valorPorMes(RecorrenteResponseDTO recorrente) {
-        var valor = recorrente.valor();
-
-        return switch (recorrente.frequencia()) {
-            case SEMANAL -> valor.multiply(new BigDecimal("4.3452"));
-            case QUINZENAL -> valor.multiply(new BigDecimal("2.1726"));
-            case MENSAL -> valor;
-            case BIMESTRAL -> porMes(valor, 2);
-            case TRIMESTRAL -> porMes(valor, 3);
-            case SEMESTRAL -> porMes(valor, 6);
-            case ANUAL -> porMes(valor, 12);
-        };
+    private BigDecimal somarCustoAnual(List<RecorrenteResponseDTO> recorrentes) {
+        return ValorUtil.somarEmReais(recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA))
+                .map(RecorrenteResponseDTO::custoAnual));
     }
 
-    private BigDecimal porMes(BigDecimal valor, int meses) {
-        return valor.divide(BigDecimal.valueOf(meses), 10, RoundingMode.HALF_UP);
+    private List<BigDecimal> aumentosDasAssinaturas(List<RecorrenteResponseDTO> recorrentes) {
+        return recorrentes.stream()
+                .filter(recorrente -> ativa(recorrente, TipoRecorrente.DESPESA) && recorrente.historico() != null)
+                .map(recorrente -> aumentoPorAno(recorrente.historico().mudanca(), recorrente.frequencia()))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private BigDecimal aumentoPorAno(MudancaPrecoRecorrenteResponseDTO mudanca, Frequencia frequencia) {
+        return mudanca != null && mudanca.diferenca().signum() > 0 ? frequencia.porAno(mudanca.diferenca()) : null;
     }
 }

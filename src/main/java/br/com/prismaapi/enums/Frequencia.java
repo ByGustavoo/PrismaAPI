@@ -1,5 +1,7 @@
 package br.com.prismaapi.enums;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
@@ -48,11 +50,31 @@ public enum Frequencia {
         return ocorrencias;
     }
 
+    public BigDecimal porMes(BigDecimal valor) {
+        return switch (this) {
+            case SEMANAL -> valor.multiply(new BigDecimal("4.3452"));
+            case QUINZENAL -> valor.multiply(new BigDecimal("2.1726"));
+            case MENSAL -> valor;
+            case BIMESTRAL -> dividir(valor, 2);
+            case TRIMESTRAL -> dividir(valor, 3);
+            case SEMESTRAL -> dividir(valor, 6);
+            case ANUAL -> dividir(valor, 12);
+        };
+    }
+
+    public BigDecimal porAno(BigDecimal valor) {
+        return porMes(valor).multiply(BigDecimal.valueOf(12)).setScale(2, RoundingMode.HALF_UP);
+    }
+
     public boolean mesmaOcorrencia(LocalDate data, LocalDate vencimento) {
         return switch (this) {
             case SEMANAL, QUINZENAL -> Math.abs(ChronoUnit.DAYS.between(data, vencimento)) <= 3;
             default -> YearMonth.from(data).equals(YearMonth.from(vencimento));
         };
+    }
+
+    private BigDecimal dividir(BigDecimal valor, int meses) {
+        return valor.divide(BigDecimal.valueOf(meses), 10, RoundingMode.HALF_UP);
     }
 
     private LocalDate deslocar(LocalDate data, int sentido, int dia) {
