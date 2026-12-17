@@ -148,10 +148,7 @@ public class DashboardService {
     private List<GastoCategoriaResponseDTO> gastoPorCategoria(PeriodoDashboard periodo, BigDecimal totalDeDespesas) {
         return lancamentoRepository.agruparPorCategoria(TipoLancamento.DESPESA, periodo.primeiroDia(), periodo.ultimoDia())
                 .stream()
-                .map(gasto -> new GastoCategoriaResponseDTO(
-                        categoriaMapper.toDTO(gasto.categoria()),
-                        ValorUtil.dinheiro(gasto.valor()),
-                        ValorUtil.fracao(gasto.valor(), totalDeDespesas)))
+                .map(gasto -> categoriaMapper.toGastoDTO(gasto, totalDeDespesas))
                 .toList();
     }
 

@@ -193,10 +193,7 @@ public class RetrospectivaService {
         if (categorias.isEmpty()) return null;
 
         return categorias.stream()
-                .map(grupo -> new GastoCategoriaResponseDTO(
-                        categoriaMapper.toDTO(grupo.categoria()),
-                        ValorUtil.dinheiro(grupo.valor()),
-                        ValorUtil.fracao(grupo.valor(), total)))
+                .map(grupo -> categoriaMapper.toGastoDTO(grupo, total))
                 .toList();
     }
 

@@ -2,10 +2,7 @@ package br.com.prismaapi.service.compraparcelada;
 
 import br.com.prismaapi.config.cache.LimparCachesDeFatura;
 import br.com.prismaapi.enums.SituacaoParcela;
-import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.TipoCategoria;
-import br.com.prismaapi.exceptions.CartaoInexistenteException;
-import br.com.prismaapi.exceptions.CartaoNaoAceitaParcelamentoException;
 import br.com.prismaapi.exceptions.CompraParceladaNaoEncontradaException;
 import br.com.prismaapi.exceptions.PagamentoDeParcelaNaoEncontradoException;
 import br.com.prismaapi.exceptions.ParcelaJaPagaException;
@@ -21,10 +18,10 @@ import br.com.prismaapi.model.entity.categoria.Categoria;
 import br.com.prismaapi.model.entity.compraparcelada.CompraParcelada;
 import br.com.prismaapi.model.entity.parcelapaga.ParcelaPaga;
 import br.com.prismaapi.model.mapper.compraparcelada.CompraParceladaMapper;
-import br.com.prismaapi.repository.cartao.CartaoRepository;
 import br.com.prismaapi.repository.compraparcelada.CompraParceladaRepository;
 import br.com.prismaapi.repository.conta.ContaRepository;
 import br.com.prismaapi.repository.parcelapaga.ParcelaPagaRepository;
+import br.com.prismaapi.service.cartao.CartaoService;
 import br.com.prismaapi.service.categoria.CategoriaService;
 import br.com.prismaapi.service.fatura.FaturaService;
 import lombok.RequiredArgsConstructor;
@@ -50,7 +47,7 @@ public class CompraParceladaService {
 
     private final FaturaService faturaService;
     private final ContaRepository contaRepository;
-    private final CartaoRepository cartaoRepository;
+    private final CartaoService cartaoService;
     private final CategoriaService categoriaService;
     private final CompraParceladaMapper compraParceladaMapper;
     private final ParcelaPagaRepository parcelaPagaRepository;
@@ -78,7 +75,7 @@ public class CompraParceladaService {
         log.info("Salvando a compra parcelada... - Descrição: {}", compraParceladaRequestDTO.descricao());
         validarPrimeiroMes(compraParceladaRequestDTO);
 
-        var cartao = buscarCartaoDeCredito(compraParceladaRequestDTO.idCartao());
+        var cartao = cartaoService.buscarDeCredito(compraParceladaRequestDTO.idCartao());
         var compra = compraParceladaMapper.toEntity(compraParceladaRequestDTO, cartao, categoriaDaCompra(compraParceladaRequestDTO.idCategoria()));
 
         return compraParceladaMapper.toDTO(compraParceladaRepository.save(compra));
@@ -94,7 +91,7 @@ public class CompraParceladaService {
 
         validarPrimeiroMes(compraParceladaRequestDTO);
 
-        var cartao = buscarCartaoDeCredito(compraParceladaRequestDTO.idCartao());
+        var cartao = cartaoService.buscarDeCredito(compraParceladaRequestDTO.idCartao());
         compraParceladaMapper.updateEntity(compraParceladaRequestDTO, cartao, categoriaDaCompra(compraParceladaRequestDTO.idCategoria()), compra);
         parcelaPagaRepository.deletarAcimaDe(id, compra.getParcelas());
 
@@ -209,20 +206,5 @@ public class CompraParceladaService {
                 .map(ParcelaResponseDTO::valor)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private Cartao buscarCartaoDeCredito(UUID idCartao) {
-        var cartao = cartaoRepository.findById(idCartao)
-                .orElseThrow(() -> {
-                    log.error("O cartão informado não existe!");
-                    return new CartaoInexistenteException("O cartão informado não existe!");
-                });
-
-        if (cartao.getTipo() != TipoCartao.CREDITO) {
-            log.error("Só cartões de crédito aceitam compras parceladas!");
-            throw new CartaoNaoAceitaParcelamentoException("Só cartões de crédito aceitam compras parceladas!");
-        }
-
-        return cartao;
     }
 }

@@ -155,10 +155,7 @@ public class RelatorioService {
     private List<GastoCategoriaResponseDTO> porCategoria(TipoLancamento tipo, LocalDate inicio, LocalDate fim, BigDecimal total) {
         return lancamentoRepository.agruparPorCategoria(tipo, inicio, fim)
                 .stream()
-                .map(grupo -> new GastoCategoriaResponseDTO(
-                        categoriaMapper.toDTO(grupo.categoria()),
-                        ValorUtil.dinheiro(grupo.valor()),
-                        ValorUtil.fracao(grupo.valor(), total)))
+                .map(grupo -> categoriaMapper.toGastoDTO(grupo, total))
                 .toList();
     }
 
