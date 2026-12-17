@@ -4,6 +4,8 @@ import br.com.prismaapi.config.cache.LimparCachesDeCartao;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.exceptions.CartaoComHistoricoException;
+import br.com.prismaapi.exceptions.CartaoInexistenteException;
+import br.com.prismaapi.exceptions.CartaoNaoAceitaParcelamentoException;
 import br.com.prismaapi.exceptions.CartaoNaoEncontradoException;
 import br.com.prismaapi.exceptions.ContaVinculadaInexistenteException;
 import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
@@ -95,6 +97,21 @@ public class CartaoService {
         validarHistorico(id);
 
         cartaoRepository.delete(cartao);
+    }
+
+    public Cartao buscarDeCredito(UUID id) {
+        var cartao = cartaoRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.error("O cartão informado não existe!");
+                    return new CartaoInexistenteException("O cartão informado não existe!");
+                });
+
+        if (cartao.getTipo() != TipoCartao.CREDITO) {
+            log.error("Só cartões de crédito aceitam compras parceladas!");
+            throw new CartaoNaoAceitaParcelamentoException("Só cartões de crédito aceitam compras parceladas!");
+        }
+
+        return cartao;
     }
 
     private Cartao buscar(UUID id) {

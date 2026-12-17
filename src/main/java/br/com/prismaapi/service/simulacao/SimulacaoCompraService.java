@@ -1,10 +1,7 @@
 package br.com.prismaapi.service.simulacao;
 
 import br.com.prismaapi.enums.FormaCompra;
-import br.com.prismaapi.enums.TipoCartao;
 import br.com.prismaapi.enums.VereditoCompra;
-import br.com.prismaapi.exceptions.CartaoInexistenteException;
-import br.com.prismaapi.exceptions.CartaoNaoAceitaParcelamentoException;
 import br.com.prismaapi.model.dto.previsao.MenorSaldoResponseDTO;
 import br.com.prismaapi.model.dto.previsao.MesPrevisaoResponseDTO;
 import br.com.prismaapi.model.dto.previsao.PrevisaoResponseDTO;
@@ -15,7 +12,7 @@ import br.com.prismaapi.model.dto.simulacao.PagamentosSimulados;
 import br.com.prismaapi.model.dto.simulacao.SimulacaoRequestDTO;
 import br.com.prismaapi.model.dto.simulacao.SimulacaoResponseDTO;
 import br.com.prismaapi.model.entity.cartao.Cartao;
-import br.com.prismaapi.repository.cartao.CartaoRepository;
+import br.com.prismaapi.service.cartao.CartaoService;
 import br.com.prismaapi.service.fatura.FaturaService;
 import br.com.prismaapi.service.previsao.PrevisaoService;
 import br.com.prismaapi.util.ValorUtil;
@@ -47,7 +44,7 @@ public class SimulacaoCompraService {
     private static final int MESES_EXIBIDOS = 6;
     private static final int MESES_DE_ESPERA = 6;
     private final PrevisaoService previsaoService;
-    private final CartaoRepository cartaoRepository;
+    private final CartaoService cartaoService;
 
     @Cacheable("previsao")
     @Transactional(readOnly = true)
@@ -58,7 +55,7 @@ public class SimulacaoCompraService {
         var mesAtual = YearMonth.from(hoje);
         var valorAVista = ValorUtil.dinheiro(filtro.valorAVista());
         var saldoMinimo = ValorUtil.dinheiro(filtro.saldoMinimo());
-        var cartao = filtro.idCartao() != null ? buscarCartao(filtro.idCartao()) : null;
+        var cartao = filtro.idCartao() != null ? cartaoService.buscarDeCredito(filtro.idCartao()) : null;
 
         var pagamentosAVista = new PagamentosSimulados(new TreeMap<>(Map.of(hoje, valorAVista)));
         var pagamentosParcelados = cartao != null ? pagamentosNoCartao(cartao, filtro, hoje) : null;
@@ -79,21 +76,6 @@ public class SimulacaoCompraService {
                 aVista,
                 parcelado,
                 meses(janela, pagamentosAVista, pagamentosParcelados));
-    }
-
-    private Cartao buscarCartao(UUID id) {
-        var cartao = cartaoRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.error("O cartão informado não existe!");
-                    return new CartaoInexistenteException("O cartão informado não existe!");
-                });
-
-        if (cartao.getTipo() != TipoCartao.CREDITO) {
-            log.error("Só cartões de crédito aceitam compras parceladas!");
-            throw new CartaoNaoAceitaParcelamentoException("Só cartões de crédito aceitam compras parceladas!");
-        }
-
-        return cartao;
     }
 
     private BigDecimal valorParcelado(SimulacaoRequestDTO filtro) {

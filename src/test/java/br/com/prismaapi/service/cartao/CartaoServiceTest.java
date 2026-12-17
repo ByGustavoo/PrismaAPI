@@ -3,6 +3,8 @@ package br.com.prismaapi.service.cartao;
 import br.com.prismaapi.config.AbstractTest;
 import br.com.prismaapi.enums.Situacao;
 import br.com.prismaapi.enums.TipoCartao;
+import br.com.prismaapi.exceptions.CartaoInexistenteException;
+import br.com.prismaapi.exceptions.CartaoNaoAceitaParcelamentoException;
 import br.com.prismaapi.model.dto.cartao.CartaoRequestDTO;
 import br.com.prismaapi.repository.cartao.CartaoRepository;
 import org.junit.jupiter.api.Assertions;
@@ -11,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @SpringBootTest
 class CartaoServiceTest extends AbstractTest {
@@ -72,5 +75,16 @@ class CartaoServiceTest extends AbstractTest {
         var idCartao = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Cartão antigo")).getId();
 
         Assertions.assertDoesNotThrow(() -> cartaoService.deletar(idCartao));
+    }
+
+    @Test
+    void buscarDeCreditoTest() {
+        var idCredito = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Platinum")).getId();
+        var idDebito = buscar(cartaoRepository, cartao -> cartao.getNome().equals("Aurora Débito")).getId();
+
+        var cartao = Assertions.assertDoesNotThrow(() -> cartaoService.buscarDeCredito(idCredito));
+        Assertions.assertEquals(TipoCartao.CREDITO, cartao.getTipo());
+        Assertions.assertThrows(CartaoNaoAceitaParcelamentoException.class, () -> cartaoService.buscarDeCredito(idDebito));
+        Assertions.assertThrows(CartaoInexistenteException.class, () -> cartaoService.buscarDeCredito(UUID.randomUUID()));
     }
 }

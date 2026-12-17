@@ -22,7 +22,7 @@ public enum Frequencia {
         return deslocar(data, 1, dia);
     }
 
-    public LocalDate ocorrenciaAnterior(LocalDate data, int dia) {
+    private LocalDate ocorrenciaAnterior(LocalDate data, int dia) {
         return deslocar(data, -1, dia);
     }
 

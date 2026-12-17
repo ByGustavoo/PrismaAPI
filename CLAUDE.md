@@ -447,7 +447,10 @@ mudar um sem os outros quebra rotas, migrations ou logs:
   total, os lançamentos em aberto do mês e as recorrentes que ainda vão cair. A previsão conta a partir de
   amanhã; o livre para gastar, a partir de hoje.
 - **A categoria do lado do tipo é conferida num lugar só** (`CategoriaService.buscarDoTipo`), usado por
-  lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens.
+  lançamento, recorrente e compra parcelada, com as mesmas exceções e mensagens. Do mesmo jeito, **o cartão
+  de crédito de uma compra é buscado num lugar só** (`CartaoService.buscarDeCredito`), pela compra parcelada
+  e pela simulação, e **o gasto por categoria vira DTO num lugar só** (`CategoriaMapper.toGastoDTO`), pelo
+  dashboard, relatórios, orçamento e retrospectiva.
 - **Telas ocultas** (`GET` e `PUT /telas/ocultas`). `telas_ocultas` guarda uma linha por tela
   que o usuário tirou do menu em Configurações, com `tela` única e um `CHECK` das dezesseis opções do enum
   `Tela` — Dashboard e Configurações não entram, porque nunca ficam ocultos. O `PUT` substitui a lista

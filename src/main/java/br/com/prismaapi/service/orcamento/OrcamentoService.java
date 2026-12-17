@@ -187,15 +187,8 @@ public class OrcamentoService {
         var totalDoMes = ValorUtil.somarEmReais(gastos.stream().map(GastoCategoriaProjecao::valor));
 
         return semLimite.stream()
-                .map(gasto -> gastoDaCategoria(gasto, totalDoMes))
+                .map(gasto -> categoriaMapper.toGastoDTO(gasto, totalDoMes))
                 .toList();
-    }
-
-    private GastoCategoriaResponseDTO gastoDaCategoria(GastoCategoriaProjecao gasto, BigDecimal totalDoMes) {
-        return new GastoCategoriaResponseDTO(
-                categoriaMapper.toDTO(gasto.categoria()),
-                ValorUtil.dinheiro(gasto.valor()),
-                ValorUtil.fracao(gasto.valor(), totalDoMes));
     }
 
     private Map<UUID, BigDecimal> gastoPorCategoria(List<GastoCategoriaProjecao> gastos) {
