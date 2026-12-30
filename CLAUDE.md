@@ -199,7 +199,7 @@ relatório HTML em `build/reports/jacoco`.
   `isBindingFailure`, e o handler responde o mesmo "Parâmetros Inválidos!" do `@RequestParam`
 - Mapeamento entidade ↔ DTO com MapStruct, não manualmente. Um método de um argumento que devolve o
   próprio DTO vira "propriedade" para o MapStruct — não declare wither em record mapeado
-- Arquitetura limpa: use a skill `java-clean-architecture` ao criar controllers,
+- Arquitetura limpa: use a skill `java-mvc-clean-architecture` ao criar controllers,
   use cases, entidades ou repositórios
 - **O `collection.json` cobre os 69 endpoints** e roda inteiro, na ordem, contra o `dev`: cada pedido
   confere o status e guarda os ids que os seguintes usam. Endpoint novo, rota que sai e campo obrigatório
